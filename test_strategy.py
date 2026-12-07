@@ -97,12 +97,19 @@ def main() -> None:
     mem = _memory("prio")
     prep(mem)
 
-    check("$3 silver", choose_buy(make_game({}), 3, mem), CardName.SILVER)
+    check("$3 silver plateau calme", choose_buy(make_game({}), 3, mem), CardName.SILVER)
     check(
-        "$3 silver meme si chapel",
+        "$3 chapel ouverture plateau attaque",
+        choose_buy(make_game({}, stock=attack_stock()), 3, mem),
+        CardName.CHAPEL,
+    )
+    mem.bought[CardName.SILVER] = 1
+    check(
+        "$3 silver apres 1 argent (pas chapel)",
         choose_buy(make_game({}, stock=attack_stock()), 3, mem),
         CardName.SILVER,
     )
+    mem.bought.clear()
     check(
         "$2 chapel",
         choose_buy(make_game({}, stock=attack_stock()), 2, mem),

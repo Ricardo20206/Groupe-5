@@ -75,13 +75,17 @@ def choose_buy(
         return CardName.PLATINUM
 
     if money >= 8 and can_buy(game, CardName.PROVINCE):
-        # En course Colonie, ne pas spammer Province trop tôt (Einstein: 24P vs Tops ~6–16).
-        if colony_race and prov_frac > cfg.FRAC_PROVINCE_OK_WITH_COLONY:
+        # En course Colonie : retarder Province, mais pas trop (éco déjà solide → prendre VP).
+        eco_ready = (
+            bought(mem, CardName.GOLD) + bought(mem, CardName.PLATINUM) >= 3
+            or bought(mem, CardName.COLONY) >= 2
+        )
+        if colony_race and prov_frac > cfg.FRAC_PROVINCE_OK_WITH_COLONY and not eco_ready:
             pass  # laisser tomber vers Or / moteur
         else:
             return CardName.PROVINCE
 
-    # Or / Hireling — Bowser/Mario : Hireling avant d'empiler l'Or.
+    # Or / Hireling — Tops : Hireling tôt (Toulousain ~t14.6) et souvent 3+.
     if money >= 6:
         can_hire = (
             provinces_left > stop_at
@@ -89,13 +93,14 @@ def choose_buy(
             and can_buy(game, CardName.HIRELING)
             and (
                 bought(mem, CardName.GOLD) >= 1
-                or bought(mem, CardName.SILVER) >= 2
+                or bought(mem, CardName.SILVER) >= 1
                 or bought(mem, CardName.PLATINUM) >= 1
             )
         )
-        if can_hire and bought(mem, CardName.HIRELING) < 2:
-            # Priorité Hireling si < 2 Or (tops ~ hireling tour 16–22).
-            if bought(mem, CardName.GOLD) < 2 or mem.attack_board:
+        hcount = bought(mem, CardName.HIRELING)
+        if can_hire and hcount < 3:
+            # Priorité Hireling tant que l'éco n'est pas saturée en Or.
+            if bought(mem, CardName.GOLD) < 2 or hcount < 2 or mem.attack_board:
                 return CardName.HIRELING
         if can_buy(game, CardName.GOLD):
             return CardName.GOLD
@@ -117,7 +122,19 @@ def choose_buy(
     ):
         return CardName.DUCHY
 
-    # Jardins agressifs style Alves (11+ dans les wins).
+    allow_actions = provinces_left > stop_at and not action_overload(mem)
+
+    # Witch hard $5 — Bowser ~t7 / Toulousain ~t18 ; Einstein était ~t35.
+    if (
+        allow_actions
+        and money >= 5
+        and mem.curses_left > 0
+        and under_cap(mem, CardName.WITCH)
+        and can_buy(game, CardName.WITCH)
+    ):
+        return CardName.WITCH
+
+    # Jardins agressifs style Toulousain/Alves (~12–13 / win).
     if (
         money >= 4
         and mem.gardens_board
@@ -127,15 +144,37 @@ def choose_buy(
             provinces_left <= gardens_at
             or bought(mem, CardName.GOLD) >= 1
             or bought(mem, CardName.PLATINUM) >= 1
+            or bought(mem, CardName.SILVER) >= 3
             or bought(mem, CardName.WORKSHOP) >= 1
+            or bought(mem, CardName.WOODCUTTER) >= 1
         )
     ):
         return CardName.GARDENS
 
-    allow_actions = provinces_left > stop_at and not action_overload(mem)
+    # Militia hard $4 sur plateau attaque (Bowser/Toulousain openings).
+    if (
+        allow_actions
+        and money >= 4
+        and mem.attack_board
+        and under_cap(mem, CardName.MILITIA)
+        and can_buy(game, CardName.MILITIA)
+    ):
+        return CardName.MILITIA
 
     # Chapelle à $2 (prioritaire sur Domaine)
     if money == 2 and under_cap(mem, CardName.CHAPEL) and can_buy(game, CardName.CHAPEL):
+        return CardName.CHAPEL
+
+    # Chapelle ouverture $3 (Toulousain ~t7) si aucune éco encore, plateau utile.
+    if (
+        money == 3
+        and under_cap(mem, CardName.CHAPEL)
+        and can_buy(game, CardName.CHAPEL)
+        and bought(mem, CardName.SILVER) == 0
+        and bought(mem, CardName.GOLD) == 0
+        and bought(mem, CardName.CHAPEL) == 0
+        and (mem.attack_board or mem.gardens_board)
+    ):
         return CardName.CHAPEL
 
     # Splash actions via score
@@ -165,6 +204,8 @@ def choose_buy(
                     CardName.DISTANTSHORE,
                     CardName.MARQUIS,
                     CardName.ARTIFICER,
+                    CardName.MAGNATE,
+                    CardName.POACHER,
                     CardName.FEAST,
                     CardName.ADVENTURER,
                     CardName.WOODCUTTER,
@@ -208,16 +249,23 @@ def choose_buy(
             best = max(cands, key=lambda c: buy_score(c, mem, money))
             # Seuil minimal pour ne pas acheter une action nulle à la place d'Argent
             if buy_score(best, mem, money) >= buy_score(CardName.SILVER, mem, money) + 1:
-                # Chapel à $3 : seulement si score > silver (rare) — sinon silver
-                if best == CardName.CHAPEL and money >= 3:
-                    if can_buy(game, CardName.SILVER):
-                        return CardName.SILVER
                 return best
 
     if money >= 3 and can_buy(game, CardName.SILVER):
         return CardName.SILVER
 
-    if money >= 2 and provinces_left <= estate_at and can_buy(game, CardName.ESTATE):
-        return CardName.ESTATE
+    # Domaines : greening tardif OU engraissement Jardins (Toulousain ~9 estates).
+    if money >= 2 and can_buy(game, CardName.ESTATE):
+        if provinces_left <= estate_at:
+            return CardName.ESTATE
+        if (
+            mem.gardens_board
+            and bought(mem, CardName.GARDENS) >= 3
+            and (
+                bought(mem, CardName.GOLD) >= 1
+                or bought(mem, CardName.SILVER) >= 4
+            )
+        ):
+            return CardName.ESTATE
 
     return None

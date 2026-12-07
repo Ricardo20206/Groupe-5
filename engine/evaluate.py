@@ -163,19 +163,30 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
 
     if card == CardName.HIRELING:
         score += cfg.W_PERM_DRAW
-        if bought(mem, CardName.GOLD) >= 1 or bought(mem, CardName.SILVER) >= 2:
+        if (
+            bought(mem, CardName.GOLD) >= 1
+            or bought(mem, CardName.SILVER) >= 1
+            or bought(mem, CardName.PLATINUM) >= 1
+        ):
             score += 14
         else:
             score -= 4
-        # Tops : 2 Hireling souvent dans les wins Bowser/Mario.
-        if bought(mem, CardName.HIRELING) == 1:
-            score += 6
+        # Tops : 2–3+ Hireling dans les wins (Toulousain ~3.1).
+        h = bought(mem, CardName.HIRELING)
+        if h == 1:
+            score += 8
+        elif h == 2:
+            score += 5
     if card == CardName.CHAPEL:
         score += cfg.W_TRASH_POWER + 15
-        if phase != "early" and bought(mem, CardName.CHAPEL) == 0:
+        if phase == "early":
+            score += 8
+        elif bought(mem, CardName.CHAPEL) == 0:
             score -= 5
     if card == CardName.WITCH and mem.curses_left > 0:
-        score += 18 + min(mem.n_players, 4) * 2
+        score += 22 + min(mem.n_players, 4) * 3
+        if phase == "early":
+            score += 8
     if card == CardName.LABORATORY:
         score += 14
     if card == CardName.FESTIVAL:
@@ -207,11 +218,15 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
     if card == CardName.REMODEL:
         score += 8 if phase == "late" else 2
     if card == CardName.DISTANTSHORE:
-        score += 10 + (8 if phase != "early" else 0)
+        score += 14 + (10 if phase != "early" else 4)
     if card == CardName.MARQUIS:
-        score += 11
+        score += 13
     if card == CardName.ARTIFICER:
-        score += 9
+        score += 12
+    if card == CardName.MAGNATE:
+        score += 13
+    if card == CardName.POACHER:
+        score += 10 if phase != "late" else 4
     if card == CardName.BANDIT:
         score += 12
 
