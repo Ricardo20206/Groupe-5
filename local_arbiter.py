@@ -120,7 +120,10 @@ class StrategyHooks(PlayerHooks):
 
 
 def play_strategy_turn(player: Player, game_id: str) -> None:
+    from engine.state import sync_from_game
+
     mem = strat._memory(game_id)
+    sync_from_game(mem, player.game.state)
     player.start_turn()
 
     safety = 0
@@ -145,7 +148,9 @@ def play_strategy_turn(player: Player, game_id: str) -> None:
             break
         try:
             player.buy(card)
-            strat._register_buy(mem, card)
+            from engine.state import register_buy
+
+            register_buy(mem, card)
         except Exception:
             break
 
@@ -257,7 +262,7 @@ TurnFn = Callable[[Player], None]
 def run_game(
     *,
     n_players: int = 2,
-    max_turns: int = 120,
+    max_turns: int = 400,
     opponent: str = "bm",
 ) -> dict:
     game_id = uuid.uuid4().hex

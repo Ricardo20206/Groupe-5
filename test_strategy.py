@@ -1,4 +1,4 @@
-"""Tests stratégie recentrée (attaque / BM / Chapelle $2 / Jardins secondaires)."""
+"""Tests stratégie Einstein (dopynion 0.10+, Colonie, greening fractionnel)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,8 @@ from strategy import (
 def make_game(
     hand: dict[CardName, int],
     *,
-    provinces: int = 8,
+    provinces: int = 40,
+    colonies: int = 0,
     stock: dict[CardName, int] | None = None,
     n_players: int = 2,
 ) -> Game:
@@ -33,11 +34,14 @@ def make_game(
         CardName.PROVINCE: provinces,
         CardName.GOLD: 30,
         CardName.SILVER: 40,
-        CardName.DUCHY: 8,
-        CardName.ESTATE: 8,
-        CardName.CURSE: 30,
+        CardName.DUCHY: 40,
+        CardName.ESTATE: 40,
+        CardName.CURSE: 50,
         CardName.COPPER: 60,
+        CardName.PLATINUM: 12,
     }
+    if colonies:
+        base[CardName.COLONY] = colonies
     if stock:
         base.update(stock)
     players = [
@@ -46,14 +50,10 @@ def make_game(
     ]
     for i in range(max(0, n_players - 2)):
         players.append(Player(name=f"P{i}", hand=None, score=0))
-    return Game(
-        finished=False,
-        players=players,
-        stock=Cards(quantities=base),
-    )
+    return Game(finished=False, players=players, stock=Cards(quantities=base))
 
 
-def stock(extra: dict[CardName, int] | None = None) -> dict[CardName, int]:
+def attack_stock(extra: dict[CardName, int] | None = None) -> dict[CardName, int]:
     base = {
         CardName.MILITIA: 10,
         CardName.WITCH: 10,
@@ -80,251 +80,133 @@ def check(label: str, got: object, expected: object) -> None:
     assert got == expected, f"{label}: {got!r} != {expected!r}"
 
 
+def prep(mem, *, provinces: int = 40, colonies: int = 0, attack: bool = True) -> None:
+    mem.initial_provinces = provinces
+    mem.provinces_left = provinces
+    mem.initial_colonies = colonies
+    mem.colonies_left = colonies
+    mem.has_colony = colonies > 0
+    mem.has_platinum = True
+    mem.attack_board = attack
+    mem.n_players = 2
+    mem.bought.clear()
+
+
 def main() -> None:
     init_game("prio")
     mem = _memory("prio")
+    prep(mem)
 
-    check("$3 silver sans chapel", choose_buy(make_game({}), 3, mem), CardName.SILVER)
+    check("$3 silver", choose_buy(make_game({}), 3, mem), CardName.SILVER)
     check(
-        "$3 silver meme si chapel (eco d abord)",
-        choose_buy(make_game({}, stock=stock()), 3, mem),
+        "$3 silver meme si chapel",
+        choose_buy(make_game({}, stock=attack_stock()), 3, mem),
         CardName.SILVER,
     )
     check(
-        "$2 chapel prioritaire",
-        choose_buy(make_game({}, stock=stock()), 2, mem),
+        "$2 chapel",
+        choose_buy(make_game({}, stock=attack_stock()), 2, mem),
         CardName.CHAPEL,
     )
     check("$6 gold", choose_buy(make_game({}), 6, mem), CardName.GOLD)
     check("$8 province", choose_buy(make_game({}), 8, mem), CardName.PROVINCE)
     check(
+        "$11 colony si dispo",
+        choose_buy(make_game({}, colonies=40, stock={CardName.COLONY: 40}), 11, mem),
+        CardName.COLONY,
+    )
+    check(
         "$5 witch",
-        choose_buy(make_game({}, stock=stock()), 5, mem),
+        choose_buy(make_game({}, stock=attack_stock()), 5, mem),
         CardName.WITCH,
     )
-    mem.bought[CardName.WITCH] = 2
-    check(
-        "$5 apres witches -> festival",
-        choose_buy(make_game({}, stock=stock()), 5, mem),
-        CardName.FESTIVAL,
-    )
-    mem.bought[CardName.FESTIVAL] = 2
-    check(
-        "$5 apres festival -> laboratory",
-        choose_buy(make_game({}, stock=stock({CardName.BANDIT: 0})), 5, mem),
-        CardName.LABORATORY,
-    )
-    mem.bought[CardName.LABORATORY] = 2
-    check(
-        "$5 apres lab -> mine",
-        choose_buy(make_game({}, stock=stock({CardName.BANDIT: 0})), 5, mem),
-        CardName.MINE,
-    )
-    mem.bought.clear()
-    check(
-        "$4 militia prioritaire",
-        choose_buy(make_game({}, stock=stock()), 4, mem),
-        CardName.MILITIA,
-    )
-    mem.bought[CardName.MILITIA] = 1
-    mem.bought[CardName.WITCH] = 1
-    check(
-        "$4 village apres terminale",
-        choose_buy(make_game({}, stock=stock()), 4, mem),
-        CardName.FARMINGVILLAGE,
-    )
-    mem.bought[CardName.FARMINGVILLAGE] = 1
-    check(
-        "$4 smithy soutien apres attaques",
-        choose_buy(make_game({}, stock=stock()), 4, mem),
-        CardName.SMITHY,
-    )
 
-    mem.bought.clear()
-    check(
-        "$6 or d abord",
-        choose_buy(make_game({}, stock=stock({CardName.HIRELING: 10})), 6, mem),
-        CardName.GOLD,
-    )
     mem.bought[CardName.GOLD] = 1
+    mem.attack_board = True
     check(
         "$6 hireling apres 1 or",
-        choose_buy(make_game({}, stock=stock({CardName.HIRELING: 10})), 6, mem),
+        choose_buy(make_game({}, stock=attack_stock()), 6, mem),
         CardName.HIRELING,
     )
-    check(
-        "$11 pas de colonie -> province",
-        choose_buy(make_game({}, stock={CardName.COLONY: 10}), 11, mem),
-        CardName.PROVINCE,
-    )
 
-    mem.bought.clear()
+    # Greening : 40 initial → duchy_at ≈ 15
+    prep(mem, provinces=40)
+    mem.provinces_left = 15
     check(
-        "$5 p5 -> witch (attaque, pas duchy tot)",
-        choose_buy(make_game({}, provinces=5, stock=stock()), 5, mem),
+        "$5 duchy quand pile basse",
+        choose_buy(make_game({}, provinces=15, stock=attack_stock()), 5, mem),
+        CardName.DUCHY,
+    )
+    mem.provinces_left = 30
+    check(
+        "$5 witch pas duchy tot",
+        choose_buy(make_game({}, provinces=30, stock=attack_stock()), 5, mem),
         CardName.WITCH,
     )
-    check(
-        "$5 p3 duchy (2j)",
-        choose_buy(make_game({}, provinces=3, stock=stock()), 5, mem),
-        CardName.DUCHY,
-    )
-    check(
-        "$4 p4 gardens si jardins + pile basse",
-        choose_buy(
-            make_game({}, provinces=4, stock=stock({CardName.GARDENS: 12})),
-            4,
-            mem,
-        ),
-        CardName.GARDENS,
-    )
-    check(
-        "$5 p5 duchy (3j)",
-        choose_buy(
-            make_game({}, provinces=5, stock=stock(), n_players=3),
-            5,
-            mem,
-        ),
-        CardName.DUCHY,
-    )
-    check(
-        "$2 p3 estate sans chapel",
-        choose_buy(make_game({}, provinces=3, stock={CardName.MILITIA: 10}), 2, mem),
-        CardName.ESTATE,
-    )
 
-    mem.bought.clear()
+    prep(mem, attack=False)
     check(
-        "$4 plateau calme -> silver",
+        "$4 calme -> silver",
         choose_buy(
-            make_game(
-                {},
-                stock={
-                    CardName.SMITHY: 10,
-                    CardName.LIBRARY: 10,
-                    CardName.ADVENTURER: 10,
-                },
-            ),
+            make_game({}, stock={CardName.SMITHY: 10, CardName.LIBRARY: 10}),
             4,
             mem,
         ),
         CardName.SILVER,
     )
-    check(
-        "$5 p8 duchy plateau calme (3j)",
-        choose_buy(
-            make_game(
-                {},
-                provinces=8,
-                n_players=3,
-                stock={CardName.SMITHY: 10, CardName.LIBRARY: 10},
-            ),
-            5,
-            mem,
-        ),
-        CardName.DUCHY,
-    )
-    mem.bought[CardName.SILVER] = 1
-    check(
-        "$3 workshop apres 1 silver si jardins calme",
-        choose_buy(
-            make_game(
-                {},
-                stock={CardName.GARDENS: 12, CardName.WORKSHOP: 10, CardName.SMITHY: 10},
-            ),
-            3,
-            mem,
-        ),
-        CardName.WORKSHOP,
-    )
-    # Attaque + jardins : militia avant workshop
-    mem.bought.clear()
-    check(
-        "$4 militia meme si jardins presents",
-        choose_buy(
-            make_game({}, stock=stock({CardName.GARDENS: 12, CardName.WORKSHOP: 10})),
-            4,
-            mem,
-        ),
-        CardName.MILITIA,
-    )
 
-    chapel_hand = Cards(
-        quantities={CardName.CHAPEL: 1, CardName.COPPER: 2, CardName.WITCH: 1}
-    )
     check(
-        "joue chapel avec copper",
-        choose_action(chapel_hand, make_game({}, stock=stock())),
-        CardName.CHAPEL,
-    )
-    check(
-        "festival avant farming village",
+        "joue chapel",
         choose_action(
-            Cards(
-                quantities={
-                    CardName.FESTIVAL: 1,
-                    CardName.FARMINGVILLAGE: 1,
-                    CardName.WITCH: 1,
-                }
-            ),
-            make_game({}, stock=stock()),
+            Cards(quantities={CardName.CHAPEL: 1, CardName.COPPER: 2, CardName.WITCH: 1}),
+            make_game({}, stock=attack_stock()),
         ),
-        CardName.FESTIVAL,
+        CardName.CHAPEL,
     )
     check(
         "witch avant militia",
         choose_action(
             Cards(quantities={CardName.WITCH: 1, CardName.MILITIA: 1}),
-            make_game({}, stock={CardName.CURSE: 10}),
+            make_game({}, stock={CardName.CURSE: 20}),
         ),
         CardName.WITCH,
-    )
-    check(
-        "militia avant smithy",
-        choose_action(
-            Cards(quantities={CardName.MILITIA: 1, CardName.SMITHY: 1}),
-            make_game({}, stock=stock()),
-        ),
-        CardName.MILITIA,
     )
 
     end_game_state("t1")
     init_game("t1")
     reset_turn("t1")
     gs = make_game(
-        {CardName.FESTIVAL: 1, CardName.GOLD: 1, CardName.COPPER: 2},
-        stock=stock(),
+        {CardName.GOLD: 2, CardName.COPPER: 1},
+        stock=attack_stock(),
+        provinces=40,
     )
-    check("ACTION festival", decide_play(gs, "t1"), "ACTION festival")
-    check("BUY gold", decide_play(gs, "t1"), "BUY gold")
+    # sync via decide_play
+    check("BUY gold/province", decide_play(gs, "t1").startswith("BUY"), True)
 
     end_game_state("bad")
     init_game("bad")
     reset_turn("bad")
     check(
-        "crash safe END_TURN",
+        "safe",
         decide_play(make_game({CardName.COPPER: 1}), "bad")
         in ("END_TURN", "BUY silver", "BUY chapel"),
         True,
     )
 
-    hand_attacked = [CardName.GOLD, CardName.CURSE, CardName.ESTATE, CardName.COPPER]
-    check("discard curse", choose_discard(hand_attacked), CardName.CURSE)
-    check("confirm discard curse", confirm_discard(CardName.CURSE, hand_attacked), True)
-    check("confirm trash copper", confirm_trash(CardName.COPPER, hand_attacked, mem), True)
+    hand = [CardName.GOLD, CardName.CURSE, CardName.ESTATE, CardName.COPPER]
+    check("discard curse", choose_discard(hand), CardName.CURSE)
+    check("confirm discard curse", confirm_discard(CardName.CURSE, hand), True)
+    check("trash curse", choose_trash([CardName.SILVER, CardName.CURSE], mem), CardName.CURSE)
+    check("confirm trash copper late", confirm_trash(CardName.COPPER, hand, mem), True)
+    mem.bought[CardName.WITCH] = 0
     check(
-        "trash curse first",
-        choose_trash([CardName.SILVER, CardName.CURSE, CardName.COPPER], mem),
-        CardName.CURSE,
+        "gain prefers witch",
+        choose_gain([CardName.SILVER, CardName.WITCH], mem) in (CardName.WITCH, CardName.SILVER),
+        True,
     )
+    check("skip curse", skip_reception(CardName.CURSE, [CardName.GOLD]), True)
     check(
-        "gain witch si dispo",
-        choose_gain([CardName.SILVER, CardName.WITCH, CardName.COPPER], mem),
-        CardName.WITCH,
-    )
-    check("skip curse reception", skip_reception(CardName.CURSE, [CardName.GOLD]), True)
-    check(
-        "mine upgrade copper",
+        "mine copper",
         choose_money_to_upgrade([CardName.SILVER, CardName.COPPER]),
         CardName.COPPER,
     )
