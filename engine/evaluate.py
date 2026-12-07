@@ -115,12 +115,15 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
     if card == CardName.GARDENS:
         if not mem.gardens_board:
             return -50
-        if mem.provinces_left <= (mem.initial_provinces * cfg.FRAC_GARDENS if mem.initial_provinces else 10):
-            score += 18 + approx_deck_size(mem) * 0.4
-        elif bought(mem, CardName.GOLD) >= 2 and approx_deck_size(mem) >= 18:
-            score += 12
+        # Alves : ~11 Jardins dans les wins — forte valeur dès qu'il y a de l'éco.
+        if bought(mem, CardName.GOLD) >= 1 or bought(mem, CardName.PLATINUM) >= 1:
+            score += 22 + approx_deck_size(mem) * 0.5
+        elif mem.provinces_left <= (
+            mem.initial_provinces * cfg.FRAC_GARDENS if mem.initial_provinces else 10
+        ):
+            score += 16 + approx_deck_size(mem) * 0.4
         else:
-            score -= 10
+            score -= 6
         return score
     if card == CardName.CURSE:
         return -1000
@@ -160,10 +163,13 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
 
     if card == CardName.HIRELING:
         score += cfg.W_PERM_DRAW
-        if bought(mem, CardName.GOLD) >= 1:
-            score += 10
+        if bought(mem, CardName.GOLD) >= 1 or bought(mem, CardName.SILVER) >= 2:
+            score += 14
         else:
-            score -= 8
+            score -= 4
+        # Tops : 2 Hireling souvent dans les wins Bowser/Mario.
+        if bought(mem, CardName.HIRELING) == 1:
+            score += 6
     if card == CardName.CHAPEL:
         score += cfg.W_TRASH_POWER + 15
         if phase != "early" and bought(mem, CardName.CHAPEL) == 0:
@@ -177,9 +183,13 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
     if card == CardName.MILITIA:
         score += 16 if mem.attack_board else 4
     if card == CardName.LIBRARY:
-        score += 11
+        score += 15
+    if card == CardName.ADVENTURER:
+        score += 10
+    if card == CardName.WOODCUTTER:
+        score += 8 if mem.gardens_board or phase == "late" else 3
     if card == CardName.COUNCILROOM:
-        score += 8  # donne des cartes aux adversaires
+        score += 6  # donne des cartes aux adversaires
     if card == CardName.MINE:
         score += 13
     if card == CardName.MONEYLENDER:

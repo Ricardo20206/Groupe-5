@@ -1,0 +1,1053 @@
+{
+  "families": {
+    "marioluigi": {
+      "games": 27,
+      "wins": 16,
+      "winrate": 0.593,
+      "avg_score": 210.0,
+      "avg_first_vp_turn": 47.7,
+      "cards_in_winning_games_freq": [
+        [
+          "duchy",
+          16
+        ],
+        [
+          "silver",
+          15
+        ],
+        [
+          "gold",
+          15
+        ],
+        [
+          "province",
+          15
+        ],
+        [
+          "colony",
+          15
+        ],
+        [
+          "estate",
+          14
+        ],
+        [
+          "gardens",
+          7
+        ],
+        [
+          "market",
+          5
+        ],
+        [
+          "adventurer",
+          5
+        ],
+        [
+          "hireling",
+          4
+        ],
+        [
+          "bandit",
+          4
+        ],
+        [
+          "festival",
+          4
+        ],
+        [
+          "laboratory",
+          4
+        ],
+        [
+          "witch",
+          4
+        ],
+        [
+          "library",
+          3
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "province": 18.19,
+        "gold": 11.44,
+        "colony": 10.88,
+        "silver": 10.62,
+        "duchy": 8.75,
+        "estate": 8.25,
+        "gardens": 2.62,
+        "hireling": 2.0,
+        "copper": 2.0,
+        "witch": 0.94,
+        "adventurer": 0.62,
+        "market": 0.56,
+        "workshop": 0.5,
+        "laboratory": 0.44,
+        "library": 0.38,
+        "festival": 0.31,
+        "bandit": 0.25,
+        "militia": 0.19,
+        "fortuneteller": 0.12
+      },
+      "avg_first_buy_turn": {
+        "silver": 3.3,
+        "militia": 4.4,
+        "library": 13.5,
+        "witch": 14.6,
+        "hireling": 16.8,
+        "adventurer": 29.5,
+        "gold": 30.2,
+        "market": 31.7,
+        "laboratory": 35.2,
+        "festival": 47.4,
+        "bandit": 48.5,
+        "colony": 49.0,
+        "province": 53.0,
+        "gardens": 121.7,
+        "copper": 128.0,
+        "duchy": 130.8,
+        "estate": 139.4
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "adventurer",
+            "hireling",
+            "market"
+          ],
+          "count": 2
+        },
+        {
+          "cards": [
+            "library",
+            "market"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "gardens",
+            "hireling"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "festival",
+            "market",
+            "militia"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "adventurer",
+            "festival",
+            "gardens",
+            "laboratory"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "festival",
+            "gardens",
+            "militia"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "adventurer",
+            "bandit",
+            "militia",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "festival",
+            "gardens"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "empire": {
+      "games": 18,
+      "wins": 6,
+      "winrate": 0.333,
+      "avg_score": 164.6,
+      "avg_first_vp_turn": 27.9,
+      "cards_in_winning_games_freq": [
+        [
+          "silver",
+          6
+        ],
+        [
+          "gold",
+          6
+        ],
+        [
+          "province",
+          6
+        ],
+        [
+          "estate",
+          6
+        ],
+        [
+          "duchy",
+          6
+        ],
+        [
+          "witch",
+          4
+        ],
+        [
+          "village",
+          3
+        ],
+        [
+          "farmingvillage",
+          3
+        ],
+        [
+          "hireling",
+          2
+        ],
+        [
+          "bandit",
+          2
+        ],
+        [
+          "festival",
+          1
+        ],
+        [
+          "bureaucrat",
+          1
+        ],
+        [
+          "market",
+          1
+        ],
+        [
+          "library",
+          1
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "province": 21.17,
+        "gold": 10.33,
+        "silver": 8.83,
+        "duchy": 8.33,
+        "estate": 8.17,
+        "witch": 1.33,
+        "farmingvillage": 0.83,
+        "village": 0.67,
+        "bandit": 0.67,
+        "hireling": 0.33,
+        "library": 0.17,
+        "festival": 0.17,
+        "market": 0.17,
+        "bureaucrat": 0.17
+      },
+      "avg_first_buy_turn": {
+        "silver": 3.4,
+        "smithy": 4.0,
+        "witch": 7.3,
+        "militia": 14.0,
+        "hireling": 16.6,
+        "library": 21.0,
+        "village": 21.0,
+        "festival": 26.2,
+        "gold": 26.3,
+        "farmingvillage": 26.4,
+        "province": 27.9,
+        "bandit": 28.5,
+        "laboratory": 32.4,
+        "bureaucrat": 39.3,
+        "market": 52.5,
+        "duchy": 110.5,
+        "estate": 122.2
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "festival",
+            "hireling",
+            "village",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bureaucrat",
+            "market",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "farmingvillage",
+            "village",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "farmingvillage",
+            "hireling",
+            "library",
+            "village",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "farmingvillage"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "einstein": {
+      "games": 57,
+      "wins": 26,
+      "winrate": 0.456,
+      "avg_score": 175.6,
+      "avg_first_vp_turn": 27.5,
+      "cards_in_winning_games_freq": [
+        [
+          "silver",
+          26
+        ],
+        [
+          "gold",
+          26
+        ],
+        [
+          "province",
+          26
+        ],
+        [
+          "colony",
+          25
+        ],
+        [
+          "duchy",
+          24
+        ],
+        [
+          "militia",
+          13
+        ],
+        [
+          "estate",
+          13
+        ],
+        [
+          "festival",
+          9
+        ],
+        [
+          "hireling",
+          8
+        ],
+        [
+          "chapel",
+          6
+        ],
+        [
+          "artificer",
+          6
+        ],
+        [
+          "laboratory",
+          6
+        ],
+        [
+          "gardens",
+          6
+        ],
+        [
+          "witch",
+          6
+        ],
+        [
+          "distantshore",
+          3
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "province": 24.12,
+        "silver": 16.65,
+        "gold": 14.81,
+        "duchy": 14.31,
+        "colony": 6.77,
+        "estate": 5.12,
+        "gardens": 2.19,
+        "festival": 0.85,
+        "hireling": 0.73,
+        "witch": 0.62,
+        "militia": 0.58,
+        "artificer": 0.31,
+        "chapel": 0.23,
+        "laboratory": 0.23,
+        "market": 0.15,
+        "distantshore": 0.12,
+        "village": 0.12
+      },
+      "avg_first_buy_turn": {
+        "militia": 3.6,
+        "silver": 3.6,
+        "witch": 10.5,
+        "gold": 15.7,
+        "festival": 19.5,
+        "province": 28.7,
+        "hireling": 34.1,
+        "gardens": 37.7,
+        "artificer": 39.4,
+        "laboratory": 44.7,
+        "colony": 61.0,
+        "chapel": 76.2,
+        "market": 88.0,
+        "distantshore": 136.3,
+        "duchy": 143.3,
+        "estate": 197.8
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "gardens",
+            "laboratory"
+          ],
+          "count": 2
+        },
+        {
+          "cards": [
+            "festival",
+            "hireling",
+            "market",
+            "witch"
+          ],
+          "count": 2
+        },
+        {
+          "cards": [
+            "artificer",
+            "gardens",
+            "militia"
+          ],
+          "count": 2
+        },
+        {
+          "cards": [
+            "militia"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "artificer",
+            "chapel"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "artificer",
+            "festival"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "hireling"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "distantshore",
+            "laboratory",
+            "militia"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "bowser": {
+      "games": 29,
+      "wins": 26,
+      "winrate": 0.897,
+      "avg_score": 217.4,
+      "avg_first_vp_turn": 45.7,
+      "cards_in_winning_games_freq": [
+        [
+          "silver",
+          26
+        ],
+        [
+          "gold",
+          26
+        ],
+        [
+          "province",
+          26
+        ],
+        [
+          "colony",
+          25
+        ],
+        [
+          "duchy",
+          23
+        ],
+        [
+          "estate",
+          20
+        ],
+        [
+          "witch",
+          11
+        ],
+        [
+          "hireling",
+          11
+        ],
+        [
+          "bandit",
+          9
+        ],
+        [
+          "laboratory",
+          9
+        ],
+        [
+          "militia",
+          8
+        ],
+        [
+          "market",
+          8
+        ],
+        [
+          "library",
+          7
+        ],
+        [
+          "festival",
+          6
+        ],
+        [
+          "gardens",
+          5
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "province": 16.19,
+        "silver": 10.88,
+        "colony": 8.85,
+        "gold": 8.69,
+        "duchy": 7.88,
+        "estate": 4.5,
+        "hireling": 2.15,
+        "gardens": 2.04,
+        "witch": 1.58,
+        "laboratory": 0.62,
+        "market": 0.58,
+        "library": 0.42,
+        "adventurer": 0.38,
+        "bandit": 0.35,
+        "militia": 0.31,
+        "copper": 0.23,
+        "festival": 0.23,
+        "cellar": 0.12,
+        "curse": 0.04,
+        "chapel": 0.04
+      },
+      "avg_first_buy_turn": {
+        "silver": 3.4,
+        "militia": 4.3,
+        "witch": 9.8,
+        "hireling": 22.5,
+        "library": 26.9,
+        "gold": 28.5,
+        "bandit": 30.6,
+        "adventurer": 37.4,
+        "market": 39.1,
+        "laboratory": 43.9,
+        "province": 53.9,
+        "colony": 54.2,
+        "festival": 73.1,
+        "duchy": 123.0,
+        "gardens": 159.0,
+        "estate": 159.3,
+        "copper": 226.0
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "bandit",
+            "gardens",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "library"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "festival",
+            "library",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "cellar",
+            "laboratory",
+            "library",
+            "militia"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "hireling",
+            "laboratory",
+            "library",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "gardens",
+            "laboratory",
+            "library",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "chapel",
+            "library",
+            "market"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "empire_remake": {
+      "games": 32,
+      "wins": 16,
+      "winrate": 0.5,
+      "avg_score": 221.9,
+      "avg_first_vp_turn": 26.9,
+      "cards_in_winning_games_freq": [
+        [
+          "estate",
+          16
+        ],
+        [
+          "silver",
+          13
+        ],
+        [
+          "gold",
+          13
+        ],
+        [
+          "province",
+          13
+        ],
+        [
+          "duchy",
+          12
+        ],
+        [
+          "gardens",
+          9
+        ],
+        [
+          "laboratory",
+          5
+        ],
+        [
+          "militia",
+          4
+        ],
+        [
+          "bandit",
+          4
+        ],
+        [
+          "woodcutter",
+          4
+        ],
+        [
+          "festival",
+          4
+        ],
+        [
+          "witch",
+          4
+        ],
+        [
+          "market",
+          3
+        ],
+        [
+          "library",
+          3
+        ],
+        [
+          "workshop",
+          3
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "estate": 16.0,
+        "province": 15.5,
+        "gold": 9.88,
+        "duchy": 8.75,
+        "silver": 7.5,
+        "copper": 7.0,
+        "gardens": 5.56,
+        "workshop": 1.88,
+        "laboratory": 0.88,
+        "witch": 0.5,
+        "festival": 0.38,
+        "library": 0.31,
+        "militia": 0.25,
+        "bandit": 0.25,
+        "woodcutter": 0.25,
+        "market": 0.19,
+        "smithy": 0.12,
+        "hireling": 0.12,
+        "chancellor": 0.06,
+        "bureaucrat": 0.06
+      },
+      "avg_first_buy_turn": {
+        "workshop": 2.3,
+        "silver": 5.1,
+        "militia": 6.0,
+        "witch": 8.0,
+        "copper": 10.3,
+        "hireling": 14.4,
+        "library": 14.6,
+        "gold": 22.6,
+        "smithy": 23.7,
+        "village": 27.2,
+        "province": 29.3,
+        "laboratory": 30.1,
+        "farmingvillage": 35.5,
+        "bandit": 42.3,
+        "gardens": 44.8,
+        "market": 45.6,
+        "bureaucrat": 49.3,
+        "festival": 55.5,
+        "estate": 114.6,
+        "duchy": 115.1
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "gardens",
+            "workshop"
+          ],
+          "count": 3
+        },
+        {
+          "cards": [
+            "bandit",
+            "bureaucrat",
+            "gardens",
+            "market",
+            "militia"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "laboratory",
+            "woodcutter"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "festival",
+            "laboratory"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "market",
+            "militia",
+            "smithy",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "gardens",
+            "woodcutter"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "bandit",
+            "hireling",
+            "market",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "farmingvillage",
+            "festival",
+            "library",
+            "militia",
+            "smithy"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "toulousain": {
+      "games": 42,
+      "wins": 33,
+      "winrate": 0.786,
+      "avg_score": 300.8,
+      "avg_first_vp_turn": 65.1,
+      "cards_in_winning_games_freq": [
+        [
+          "silver",
+          33
+        ],
+        [
+          "colony",
+          33
+        ],
+        [
+          "gold",
+          32
+        ],
+        [
+          "estate",
+          30
+        ],
+        [
+          "province",
+          27
+        ],
+        [
+          "copper",
+          26
+        ],
+        [
+          "duchy",
+          20
+        ],
+        [
+          "gardens",
+          16
+        ],
+        [
+          "hireling",
+          15
+        ],
+        [
+          "witch",
+          13
+        ],
+        [
+          "village",
+          13
+        ],
+        [
+          "distantshore",
+          11
+        ],
+        [
+          "chapel",
+          11
+        ],
+        [
+          "smithy",
+          10
+        ],
+        [
+          "artificer",
+          10
+        ]
+      ],
+      "avg_copies_in_wins": {
+        "colony": 12.33,
+        "gardens": 11.55,
+        "gold": 8.3,
+        "silver": 6.67,
+        "estate": 6.39,
+        "province": 5.64,
+        "duchy": 4.94,
+        "copper": 4.24,
+        "hireling": 2.73,
+        "distantshore": 1.3,
+        "witch": 1.03,
+        "village": 1.03,
+        "councilroom": 0.91,
+        "artificer": 0.88,
+        "festival": 0.88,
+        "laboratory": 0.85,
+        "farmingvillage": 0.67,
+        "marquis": 0.52,
+        "smithy": 0.48,
+        "cellar": 0.39
+      },
+      "avg_first_buy_turn": {
+        "woodcutter": 3.5,
+        "militia": 3.9,
+        "silver": 6.5,
+        "chapel": 6.7,
+        "artificer": 18.4,
+        "hireling": 18.9,
+        "festival": 19.1,
+        "witch": 19.2,
+        "marquis": 28.6,
+        "smithy": 29.1,
+        "gold": 32.6,
+        "poacher": 35.7,
+        "magnate": 36.2,
+        "market": 37.1,
+        "councilroom": 42.0,
+        "laboratory": 43.7,
+        "distantshore": 48.5,
+        "copper": 57.5,
+        "cellar": 59.7,
+        "colony": 72.2
+      },
+      "top_winning_combos": [
+        {
+          "cards": [
+            "distantshore",
+            "gardens",
+            "hireling",
+            "marquis",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "gardens",
+            "remodel",
+            "village",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "artificer",
+            "councilroom",
+            "farmingvillage",
+            "hireling",
+            "smithy"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "cellar",
+            "distantshore",
+            "festival",
+            "magnate",
+            "market",
+            "smithy"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "artificer",
+            "cellar",
+            "festival",
+            "gardens",
+            "hireling",
+            "laboratory",
+            "marquis"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "councilroom",
+            "distantshore",
+            "gardens",
+            "market",
+            "village",
+            "witch"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "artificer",
+            "chapel",
+            "councilroom",
+            "village"
+          ],
+          "count": 1
+        },
+        {
+          "cards": [
+            "distantshore",
+            "festival",
+            "gardens",
+            "hireling",
+            "remodel",
+            "woodcutter"
+          ],
+          "count": 1
+        }
+      ]
+    }
+  },
+  "n_games_parsed": 200
+}

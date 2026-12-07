@@ -59,46 +59,65 @@ def choose_buy(
     gardens_at = max(4, int(init_p * cfg.FRAC_GARDENS))
 
     # --- Hard priorities (fiabilité API / course VP) -----------------------
-    # Colonie à 11+, sinon Province à 8+.
+    # Replay tops (Alves/Toulousain) : Colonie >> Province tant que la course Colonie vit.
     if money >= 11 and can_buy(game, CardName.COLONY):
         return CardName.COLONY
-    if money >= 8 and can_buy(game, CardName.PROVINCE):
-        return CardName.PROVINCE
-    if money >= 9 and can_buy(game, CardName.PLATINUM):
-        # Platine pour accélérer vers Colonie / grosses mains.
-        if mem.has_colony or bought(mem, CardName.GOLD) >= 2:
-            return CardName.PLATINUM
 
-    # Or / Hireling
+    colony_race = mem.has_colony and colonies_left > max(
+        2, int((mem.initial_colonies or 40) * 0.05)
+    )
+    prov_frac = (
+        provinces_left / init_p if init_p else 1.0
+    )
+    if money >= 9 and can_buy(game, CardName.PLATINUM) and (
+        colony_race or bought(mem, CardName.GOLD) >= 2
+    ):
+        return CardName.PLATINUM
+
+    if money >= 8 and can_buy(game, CardName.PROVINCE):
+        # En course Colonie, ne pas spammer Province trop tôt (Einstein: 24P vs Tops ~6–16).
+        if colony_race and prov_frac > cfg.FRAC_PROVINCE_OK_WITH_COLONY:
+            pass  # laisser tomber vers Or / moteur
+        else:
+            return CardName.PROVINCE
+
+    # Or / Hireling — Bowser/Mario : Hireling avant d'empiler l'Or.
     if money >= 6:
-        if (
-            mem.attack_board
-            and provinces_left > stop_at
-            and bought(mem, CardName.GOLD) >= 1
+        can_hire = (
+            provinces_left > stop_at
             and under_cap(mem, CardName.HIRELING)
             and can_buy(game, CardName.HIRELING)
-        ):
-            return CardName.HIRELING
+            and (
+                bought(mem, CardName.GOLD) >= 1
+                or bought(mem, CardName.SILVER) >= 2
+                or bought(mem, CardName.PLATINUM) >= 1
+            )
+        )
+        if can_hire and bought(mem, CardName.HIRELING) < 2:
+            # Priorité Hireling si < 2 Or (tops ~ hireling tour 16–22).
+            if bought(mem, CardName.GOLD) < 2 or mem.attack_board:
+                return CardName.HIRELING
         if can_buy(game, CardName.GOLD):
             return CardName.GOLD
-        if (
-            mem.attack_board
-            and under_cap(mem, CardName.HIRELING)
-            and can_buy(game, CardName.HIRELING)
-        ):
+        if can_hire:
             return CardName.HIRELING
 
-    # Greening Duché (fractions ×5)
-    if money >= 5 and provinces_left <= duchy_at and can_buy(game, CardName.DUCHY):
+    # Greening Duché : retardé si course Colonie (Toulousain 1er VP ~t65).
+    duchy_gate = duchy_at
+    if colony_race:
+        duchy_gate = max(3, int(init_p * (cfg.FRAC_DUCHY - 0.08)))
+    if money >= 5 and provinces_left <= duchy_gate and can_buy(game, CardName.DUCHY):
         return CardName.DUCHY
     if (
         money >= 5
         and mem.has_colony
-        and colonies_left <= max(3, int((mem.initial_colonies or 40) * cfg.FRAC_COLONY_GREEN))
+        and colonies_left
+        <= max(3, int((mem.initial_colonies or 40) * cfg.FRAC_COLONY_GREEN))
         and can_buy(game, CardName.DUCHY)
     ):
         return CardName.DUCHY
 
+    # Jardins agressifs style Alves (11+ dans les wins).
     if (
         money >= 4
         and mem.gardens_board
@@ -106,7 +125,9 @@ def choose_buy(
         and can_buy(game, CardName.GARDENS)
         and (
             provinces_left <= gardens_at
-            or (bought(mem, CardName.GOLD) >= 2 and bought(mem, CardName.GARDENS) < 4)
+            or bought(mem, CardName.GOLD) >= 1
+            or bought(mem, CardName.PLATINUM) >= 1
+            or bought(mem, CardName.WORKSHOP) >= 1
         )
     ):
         return CardName.GARDENS
@@ -145,13 +166,19 @@ def choose_buy(
                     CardName.MARQUIS,
                     CardName.ARTIFICER,
                     CardName.FEAST,
+                    CardName.ADVENTURER,
+                    CardName.WOODCUTTER,
                 )
             ]
-            # Workshop seulement si Jardins
+            # Workshop / Woodcutter surtout si Jardins (multi-gain / multi-buy)
             if not mem.gardens_board:
-                cands = [c for c in cands if c != CardName.WORKSHOP]
+                cands = [
+                    c
+                    for c in cands
+                    if c not in (CardName.WORKSHOP, CardName.WOODCUTTER)
+                ]
         else:
-            # Sur plateau attaque : ignorer Fortune Teller / Council Room faibles
+            # Sur plateau attaque : ignorer les cartes faibles
             cands = [
                 c
                 for c in cands
@@ -161,7 +188,6 @@ def choose_buy(
                     CardName.COUNCILROOM,
                     CardName.CHANCELLOR,
                     CardName.CELLAR,
-                    CardName.WOODCUTTER,
                 )
             ]
 

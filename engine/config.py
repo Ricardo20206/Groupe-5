@@ -13,9 +13,10 @@ CAPS: dict[CardName, int] = {
     CardName.HIRELING: 2,
     CardName.LABORATORY: 2,
     CardName.FESTIVAL: 2,
-    CardName.LIBRARY: 1,
+    CardName.LIBRARY: 2,
     CardName.COUNCILROOM: 1,
     CardName.MARKET: 1,
+    CardName.ADVENTURER: 1,
     CardName.VILLAGE: 1,
     CardName.FARMINGVILLAGE: 1,
     CardName.PORT: 1,
@@ -29,15 +30,18 @@ CAPS: dict[CardName, int] = {
     CardName.ARTIFICER: 1,
     CardName.MARQUIS: 1,
     CardName.DISTANTSHORE: 1,
-    CardName.GARDENS: 8,
+    CardName.GARDENS: 12,
+    CardName.WOODCUTTER: 1,
 }
 
 # Fractions de la pile Province initiale (compatible stocks ×5).
 FRAC_STOP_ACTIONS = 0.22
-FRAC_DUCHY = 0.38
-FRAC_GARDENS = 0.45
+FRAC_DUCHY = 0.32  # plus tard si Colonie (Tops green plus tard)
+FRAC_GARDENS = 0.55
 FRAC_ESTATE = 0.18
-FRAC_COLONY_GREEN = 0.40  # Duché aussi si Colonies basses
+FRAC_COLONY_GREEN = 0.35
+# Sous ce ratio Provinces, on autorise Province même en mode Colonie.
+FRAC_PROVINCE_OK_WITH_COLONY = 0.35
 
 # Pondérations d'évaluation d'achat.
 W_VP = 12.0

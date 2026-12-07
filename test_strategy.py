@@ -109,12 +109,34 @@ def main() -> None:
         CardName.CHAPEL,
     )
     check("$6 gold", choose_buy(make_game({}), 6, mem), CardName.GOLD)
-    check("$8 province", choose_buy(make_game({}), 8, mem), CardName.PROVINCE)
+    check("$8 province sans colonie", choose_buy(make_game({}), 8, mem), CardName.PROVINCE)
+    prep(mem, provinces=40, colonies=40)
+    mem.has_colony = True
     check(
         "$11 colony si dispo",
         choose_buy(make_game({}, colonies=40, stock={CardName.COLONY: 40}), 11, mem),
         CardName.COLONY,
     )
+    check(
+        "$9 platinum en course colonie",
+        choose_buy(
+            make_game({}, colonies=40, stock={CardName.COLONY: 40, CardName.PLATINUM: 12}),
+            9,
+            mem,
+        ),
+        CardName.PLATINUM,
+    )
+    check(
+        "$8 or/pas province tot en course colonie",
+        choose_buy(
+            make_game({}, colonies=40, stock={CardName.COLONY: 40, CardName.PLATINUM: 12}),
+            8,
+            mem,
+        )
+        in (CardName.GOLD, CardName.HIRELING),
+        True,
+    )
+    prep(mem)
     check(
         "$5 witch",
         choose_buy(make_game({}, stock=attack_stock()), 5, mem),
@@ -129,12 +151,12 @@ def main() -> None:
         CardName.HIRELING,
     )
 
-    # Greening : 40 initial → duchy_at ≈ 15
+    # Greening : 40 initial → duchy_at ≈ 12 (32%)
     prep(mem, provinces=40)
-    mem.provinces_left = 15
+    mem.provinces_left = 12
     check(
         "$5 duchy quand pile basse",
-        choose_buy(make_game({}, provinces=15, stock=attack_stock()), 5, mem),
+        choose_buy(make_game({}, provinces=12, stock=attack_stock()), 5, mem),
         CardName.DUCHY,
     )
     mem.provinces_left = 30
