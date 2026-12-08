@@ -21,7 +21,10 @@ def trash_value(card: CardName, hand: list[CardName], mem: GameMemory) -> float:
     coppers = _copper_count(hand)
     # Estimer cuivres deck : départ 6 + cursedgold ; on approx via taille
     # Politique : garder au moins 2–3 cuivres en main si peu d'Or encore.
-    keep_coppers = 3 if bought(mem, CardName.GOLD) < 2 else 1
+    # Deck mince → Or se croisent plus souvent → plus de tours à $11
+    keep_coppers = 2 if bought(mem, CardName.GOLD) < 2 else 0
+    if bought(mem, CardName.GOLD) >= 3:
+        keep_coppers = 0
 
     if card == CardName.CURSE:
         # Jardins : curse = -1 + éventuel seuil /10

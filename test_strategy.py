@@ -174,10 +174,12 @@ def main() -> None:
         CardName.WITCH,
     )
 
-    mem.bought[CardName.GOLD] = 1
+    mem.bought[CardName.GOLD] = 2
     mem.attack_board = True
+    # Cadence Colonie/BM : encore de l'Or tant que densité basse ; Hireling si Or dense
+    mem.bought[CardName.GOLD] = 6
     check(
-        "$6 hireling apres 1 or",
+        "$6 hireling apres or dense",
         choose_buy(make_game({}, stock=attack_stock()), 6, mem),
         CardName.HIRELING,
     )

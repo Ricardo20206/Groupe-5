@@ -101,25 +101,22 @@ def choose_buy(
     ):
         return _return(CardName.PLATINUM)
 
-    # --- Province : seulement si phase le permet -------------------
+    # --- Province : course Colonie → Or d'abord jusqu'à densité $11 ---
     if money >= 8 and can_buy(game, CardName.PROVINCE):
         if allow_province(mem, game, plan, phase):
-            # En course Colonie : préférer encore Or si éco pas prête
-            if (
-                colony_race
-                and phase == Phase.CONVERT
-                and power < cfg.GOLD_MIN_FOR_GREEN + 1
-                and can_buy(game, CardName.GOLD)
-                and money >= 6
-            ):
-                pass  # tombe vers Or
+            # Preuve audit : Province tôt tue les tours à $11.
+            if colony_race and can_buy(game, CardName.GOLD) and power < cfg.GOLD_TARGET_COLONY:
+                pass  # Or plutôt que Province
+            elif colony_race and money >= 9 and can_buy(game, CardName.PLATINUM):
+                return _return(CardName.PLATINUM)
             else:
                 return _return(CardName.PROVINCE)
 
-    # --- $6+ : Or prioritaire sur Hireling jusqu'à seuil éco --------
+    # --- $6+ : densifier Or (+ Hireling pour assembler $11) --------
     if money >= 6:
-        want_more_gold = power < cfg.GOLD_MIN_FOR_GREEN + (
-            1 if plan in (Plan.COLONY, Plan.HYBRID) else 0
+        colony_focus = plan in (Plan.COLONY, Plan.HYBRID) or colony_race
+        want_more_gold = power < (
+            cfg.GOLD_TARGET_COLONY if colony_focus else cfg.GOLD_MIN_FOR_GREEN
         )
         can_hire = (
             provinces_left > stop_at
@@ -131,11 +128,19 @@ def choose_buy(
                 or bought(mem, CardName.PLATINUM) >= 1
             )
         )
+        # Or d'abord tant que densité $11 insuffisante
+        if want_more_gold and can_buy(game, CardName.GOLD):
+            return _return(CardName.GOLD)
+        # Puis 1–2 Hireling : pioche permanente pour assembler les Or
+        if (
+            can_hire
+            and bought(mem, CardName.HIRELING) < 1
+            and bought(mem, CardName.GOLD) >= 2
+            and colony_focus
+        ):
+            return _return(CardName.HIRELING)
         if can_hire and bought(mem, CardName.HIRELING) < 2 and not want_more_gold:
             return _return(CardName.HIRELING)
-        if can_hire and bought(mem, CardName.HIRELING) == 0 and bought(mem, CardName.GOLD) >= 1:
-            if plan not in (Plan.COLONY, Plan.HYBRID) or bought(mem, CardName.GOLD) >= 2:
-                return _return(CardName.HIRELING)
         if can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
         if can_hire:
@@ -157,62 +162,67 @@ def choose_buy(
     if phase == Phase.FINISH:
         allow_actions = False
 
-    # Witch hard $5
+    # Witch : 1 copie max tôt en course Colonie (attaque utile, 2e dilue $11)
+    witch_cap = 1 if (plan in (Plan.COLONY, Plan.HYBRID) and power < cfg.GOLD_TARGET_COLONY) else 2
     if (
         allow_actions
         and money >= 5
         and mem.curses_left > 0
+        and bought(mem, CardName.WITCH) < witch_cap
         and under_cap(mem, CardName.WITCH)
         and can_buy(game, CardName.WITCH)
     ):
         return _return(CardName.WITCH)
 
-    # Harvest : après Witch, deck déjà un peu diversifié
+    # Laboratory après 2 Or : +2 cartes → assemble mieux Or/Argent pour $11
     if (
         allow_actions
         and money >= 5
-        and under_cap(mem, CardName.HARVEST)
-        and can_buy(game, CardName.HARVEST)
-        and (bought(mem, CardName.SILVER) + bought(mem, CardName.GOLD) >= 3)
+        and bought(mem, CardName.GOLD) >= 2
+        and under_cap(mem, CardName.LABORATORY)
+        and can_buy(game, CardName.LABORATORY)
+        and plan in (Plan.COLONY, Plan.HYBRID, Plan.BM)
     ):
-        # Moins prioritaire que Lab si dispo — via score plus bas
-        pass
+        return _return(CardName.LABORATORY)
 
-    # Jardins : plans gardens/hybrid, pas dès 2 Or (audit)
+    # Jardins : hybrid seulement si Or déjà dense (sinon cadence Colonie d'abord)
     if (
         money >= 4
-        and plan in (Plan.GARDENS, Plan.HYBRID)
+        and plan == Plan.GARDENS
         and under_cap(mem, CardName.GARDENS)
         and can_buy(game, CardName.GARDENS)
         and (
             phase in (Phase.CONVERT, Phase.FINISH)
-            or (
-                power >= 3
-                and (
-                    bought(mem, CardName.SILVER) >= 3
-                    or bought(mem, CardName.MAGPIE) >= 2
-                    or bought(mem, CardName.PORT) >= 1
-                )
-            )
+            or power >= 3
         )
     ):
         return _return(CardName.GARDENS)
+    if (
+        money >= 4
+        and plan == Plan.HYBRID
+        and under_cap(mem, CardName.GARDENS)
+        and can_buy(game, CardName.GARDENS)
+        and power >= cfg.GOLD_TARGET_COLONY
+        and phase in (Phase.CONVERT, Phase.FINISH)
+    ):
+        return _return(CardName.GARDENS)
 
-    # Magpie $4 : utile, mais pas au détriment de l'Or early (hits11_loss).
-    # Cap soft : max 2 tant que power < GOLD_MIN ; gardens/hybrid jusqu'à cap.
-    magpie_cap_soft = 4 if plan in (Plan.GARDENS, Plan.HYBRID) else 2
-    if power < cfg.GOLD_MIN_FOR_GREEN:
-        magpie_cap_soft = min(magpie_cap_soft, 2)
+    # Magpie : max 1 en course Colonie tant que Or faible (évite dilution)
+    magpie_cap_soft = 3 if plan == Plan.GARDENS else cfg.MAGPIE_BEFORE_GOLD
+    if plan == Plan.HYBRID and power >= cfg.GOLD_MIN_FOR_GREEN:
+        magpie_cap_soft = 2
+    if power >= cfg.GOLD_TARGET_COLONY and plan == Plan.GARDENS:
+        magpie_cap_soft = 4
     if (
         allow_actions
-        and money >= 4
+        and money == 4
         and under_cap(mem, CardName.MAGPIE)
         and can_buy(game, CardName.MAGPIE)
         and bought(mem, CardName.MAGPIE) < magpie_cap_soft
-        and not (money >= 6 and can_buy(game, CardName.GOLD) and power < cfg.GOLD_MIN_FOR_GREEN)
+        and plan in (Plan.GARDENS, Plan.HYBRID, Plan.BM)
     ):
-        # À $4 exact : Magpie OK ; à $5+ préférer Witch déjà géré plus haut
-        if money == 4 or plan in (Plan.GARDENS, Plan.HYBRID):
+        # En COLONY pur : skip Magpie jusqu'à Or dense
+        if plan != Plan.COLONY or power >= cfg.GOLD_MIN_FOR_GREEN:
             return _return(CardName.MAGPIE)
 
     # Port $4 : gardens/hybrid ou besoin village ; 1 achat = 2 Ports

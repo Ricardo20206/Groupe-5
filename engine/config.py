@@ -50,9 +50,14 @@ FRAC_PROVINCE_FORCE_GREEN = 0.35
 # Ancien seuil Province-en-course-Colonie (conservé pour compat).
 FRAC_PROVINCE_OK_WITH_COLONY = 0.55
 
-# Éco minimale avant conversion VP (diagnostic : wins ~15 Or, losses ~10).
-GOLD_MIN_FOR_GREEN = 3  # Or + 2×Platine (via eco_power)
-GOLD_MIN_BM_GREEN = 3
+# Éco minimale avant conversion VP.
+# Audit 6d81b59 : tops ~9–12 Or mais hits11 élevés ; Einstein 18 Or / 3 Colonies
+# → il faut plus d'Or AVANT green ET un deck qui assemble $11 (pas juste stocker l'Or).
+GOLD_MIN_FOR_GREEN = 5  # eco_power : Or + 2×Platine (+ silver/2)
+GOLD_MIN_BM_GREEN = 4
+# Cadence Colonie : viser densément $11 avant VP morts.
+GOLD_TARGET_COLONY = 6
+MAGPIE_BEFORE_GOLD = 1  # max Magpie tant que Or < GOLD_MIN_FOR_GREEN
 
 # Écart de score estimé pour finish / stall.
 LEAD_FINISH = 8

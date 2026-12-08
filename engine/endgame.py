@@ -154,22 +154,28 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
         return Phase.DEVELOP if goldish < cfg.GOLD_MIN_FOR_GREEN + 2 else Phase.CONVERT
 
     if plan in (Plan.COLONY, Plan.HYBRID):
-        # Ne PAS passer CONVERT juste parce que les adversaires baissent col_frac
-        # (biais a33eb93). Force green seulement si pile vraiment basse.
-        force_green = col_frac <= cfg.FRAC_COLONY_FORCE_GREEN * 0.55  # ~0.22
-        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN + 1  # typ. 4 Or
+        # Cadence tops : DEVELOP jusqu'à densifier l'Or, CONVERT quand $11 devient fréquent.
+        force_green = col_frac <= 0.18  # pile Colonie vraiment basse (~18%)
+        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN  # typ. 5 Or
+        eco_dense = goldish >= cfg.GOLD_TARGET_COLONY  # typ. 6 Or
         if not eco_ready and not force_green and not critical:
             return Phase.DEVELOP
-        if critical or (force_green and eco_ready):
-            return Phase.FINISH if eco_ready or critical else Phase.CONVERT
-        if eco_ready:
+        if critical:
+            return Phase.FINISH if (eco_ready or lead >= 0 and conf >= 0.5) else Phase.CONVERT
+        if force_green and eco_ready:
+            return Phase.FINISH if eco_dense else Phase.CONVERT
+        if eco_dense:
             return Phase.CONVERT
+        if eco_ready:
+            # Or OK mais pas encore dense : rester DEVELOP sauf lead fiable
+            if conf >= 0.55 and lead >= cfg.LEAD_FINISH:
+                return Phase.CONVERT
+            return Phase.DEVELOP
         return Phase.DEVELOP
 
     if plan == Plan.GARDENS:
         g = bought(mem, CardName.GARDENS)
         deck = approx_deck_size(mem)
-        # Plus strict qu'a33eb93 (qui CONVERT dès 2 Or)
         if goldish < 3 and g < 4:
             return Phase.DEVELOP
         if g >= 5 and deck >= 45:
@@ -179,7 +185,7 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
         return Phase.DEVELOP
 
     # BM
-    if goldish < cfg.GOLD_MIN_BM_GREEN + 1 and prov_frac > cfg.FRAC_PROVINCE_FORCE_GREEN:
+    if goldish < cfg.GOLD_MIN_BM_GREEN and prov_frac > cfg.FRAC_PROVINCE_FORCE_GREEN:
         return Phase.DEVELOP
     if critical or prov_frac <= cfg.FRAC_PROVINCE_FORCE_GREEN * 0.7:
         return Phase.FINISH if goldish >= cfg.GOLD_MIN_BM_GREEN else Phase.CONVERT
