@@ -10,15 +10,15 @@ CAPS: dict[CardName, int] = {
     CardName.MILITIA: 1,
     CardName.BANDIT: 1,
     CardName.SMITHY: 1,
-    CardName.HIRELING: 3,
+    CardName.HIRELING: 3,  # tops Empire/Mario ~2–3 Hireling pour assembler $11
     CardName.LABORATORY: 2,
     CardName.FESTIVAL: 2,
     CardName.LIBRARY: 2,
     CardName.COUNCILROOM: 1,
     CardName.MARKET: 4,  # multi-buy Jardins (audit Bowser : 3 Markets → 3 Jardins/tour)
     CardName.ADVENTURER: 1,
-    CardName.VILLAGE: 1,
-    CardName.FARMINGVILLAGE: 1,
+    CardName.VILLAGE: 2,
+    CardName.FARMINGVILLAGE: 2,  # tops Toulousain : Witch + FarmingVillage
     CardName.PORT: 2,  # chaque achat donne 2 Ports → jusqu'à 4
     CardName.CHAPEL: 1,
     CardName.MINE: 1,
@@ -38,25 +38,29 @@ CAPS: dict[CardName, int] = {
     CardName.WOODCUTTER: 2,  # +1 achat pour multi-Jardins
 }
 
-# Fractions de piles (stocks ×5) — green plus TARDIF (tops ~t50–60).
-FRAC_STOP_ACTIONS = 0.18
-FRAC_DUCHY = 0.22
+# Fractions de piles (stocks ×5) — green TARDIF comme les tops (~t55–65).
+FRAC_STOP_ACTIONS = 0.15
+FRAC_DUCHY = 0.18
 FRAC_GARDENS = 0.75
 FRAC_ESTATE = 0.10
-FRAC_COLONY_GREEN = 0.28
+FRAC_COLONY_GREEN = 0.22
 # Sous ces ratios, on FORCE le green même si l'éco est moyenne.
-FRAC_COLONY_FORCE_GREEN = 0.40
-FRAC_PROVINCE_FORCE_GREEN = 0.35
+FRAC_COLONY_FORCE_GREEN = 0.22  # ~22% Colonies restantes (audit : tops ~t58+)
+FRAC_PROVINCE_FORCE_GREEN = 0.25
 # Ancien seuil Province-en-course-Colonie (conservé pour compat).
-FRAC_PROVINCE_OK_WITH_COLONY = 0.55
+FRAC_PROVINCE_OK_WITH_COLONY = 0.40
 
 # Éco minimale avant conversion VP.
-# Audit 6d81b59 : tops ~9–12 Or mais hits11 élevés ; Einstein 18 Or / 3 Colonies
-# → il faut plus d'Or AVANT green ET un deck qui assemble $11 (pas juste stocker l'Or).
-GOLD_MIN_FOR_GREEN = 5  # eco_power : Or + 2×Platine (+ silver/2)
-GOLD_MIN_BM_GREEN = 4
-# Cadence Colonie : viser densément $11 avant VP morts.
-GOLD_TARGET_COLONY = 6
+# Audit défaites G5 2026-12-08 : tops ~8 Or + 10–13 Col ; G5 ~3–4 Col + Provinces tôt.
+# eco_power = Or + 2×Platine + (silver-2)//2
+GOLD_MIN_FOR_GREEN = 6
+GOLD_MIN_BM_GREEN = 5
+# Densité $11 avant Provinces mortes (Empire Remake ~8 Or / 11 Col).
+GOLD_TARGET_COLONY = 8
+# Ne pas acheter Province tant que Colonies < ce seuil (sauf piles critiques).
+COLONY_BEFORE_PROVINCE = 3
+# Soft-cap Argent : au-delà, dilue sans aider $11 (G5 perdait avec 25–35 Silver).
+SILVER_SOFT_CAP = 6
 MAGPIE_BEFORE_GOLD = 1  # max Magpie tant que Or < GOLD_MIN_FOR_GREEN
 
 # Écart de score estimé pour finish / stall.

@@ -257,20 +257,23 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
         return Phase.DEVELOP if goldish < cfg.GOLD_MIN_FOR_GREEN + 2 else Phase.CONVERT
 
     if plan in (Plan.COLONY, Plan.HYBRID):
-        # Cadence tops : DEVELOP jusqu'à densifier l'Or, CONVERT quand $11 devient fréquent.
-        force_green = col_frac <= 0.18  # pile Colonie vraiment basse (~18%)
-        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN  # typ. 5 Or
-        eco_dense = goldish >= cfg.GOLD_TARGET_COLONY  # typ. 6 Or
+        # Cadence tops : DEVELOP long (Or/Hireling) ; CONVERT seulement densité $11.
+        # Preuve : 1er VP tops ~t55–65 ; Einstein ~t30–40 = trop de Provinces.
+        force_green = col_frac <= cfg.FRAC_COLONY_FORCE_GREEN
+        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN
+        eco_dense = goldish >= cfg.GOLD_TARGET_COLONY
+        cols = bought(mem, CardName.COLONY)
         if not eco_ready and not force_green and not critical:
             return Phase.DEVELOP
         if critical:
             return Phase.FINISH if (eco_ready or lead >= 0 and conf >= 0.5) else Phase.CONVERT
         if force_green and eco_ready:
             return Phase.FINISH if eco_dense else Phase.CONVERT
-        if eco_dense:
+        # CONVERT = on achète Colonies ($11) ; pas encore les Provinces
+        if eco_dense or cols >= 1:
             return Phase.CONVERT
         if eco_ready:
-            # Or OK mais pas encore dense : rester DEVELOP sauf lead fiable
+            # 6–7 Or : encore DEVELOP (Hireling/Or) sauf lead fiable
             if conf >= 0.55 and lead >= cfg.LEAD_FINISH:
                 return Phase.CONVERT
             return Phase.DEVELOP
@@ -285,11 +288,14 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
             + bought(mem, CardName.WORKSHOP)
             + bought(mem, CardName.WOODCUTTER)
         )
-        if goldish < 2 and g < 2 and buy_engine < 1:
+        # Tops : moteur multi-buy AVANT le flood Jardins (pas de Jardins dès t12)
+        if buy_engine < 1 and goldish < 3 and g < 1:
             return Phase.DEVELOP
         if g >= 5 and deck >= 45:
             return Phase.CONVERT if prov_frac > 0.22 else Phase.FINISH
-        if buy_engine >= 2 or g >= 2 or goldish >= 2:
+        if buy_engine >= 2 and (goldish >= 2 or g >= 1):
+            return Phase.CONVERT
+        if buy_engine >= 1 and goldish >= 3:
             return Phase.CONVERT
         return Phase.DEVELOP
 
@@ -304,15 +310,36 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
 
 
 def allow_province(mem: GameMemory, game: Game, plan: Plan, phase: Phase) -> bool:
-    del plan
+    """
+    En course Colonie : Province INTERDITE tant que Colonies < COLONY_BEFORE_PROVINCE.
+
+    Preuve audit : Empire 11–13 Col / G5 2–4 Col + 12–21 Prov → G5 perd.
+    """
+    critical = piles_critical(mem, game)
+    cols = bought(mem, CardName.COLONY)
+    if mem.has_colony and plan in (Plan.COLONY, Plan.HYBRID):
+        if critical:
+            return True
+        init_c = mem.initial_colonies or 40
+        col_frac = mem.colonies_left / init_c if init_c else 1.0
+        # Pile Colonie déjà basse + éco dense → OK Provinces en complément
+        if (
+            cols >= cfg.COLONY_BEFORE_PROVINCE
+            and eco_power(mem) >= cfg.GOLD_TARGET_COLONY
+        ):
+            return phase in (Phase.CONVERT, Phase.FINISH, Phase.STALL)
+        if col_frac <= cfg.FRAC_COLONY_FORCE_GREEN and eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN:
+            return phase != Phase.DEVELOP
+        # Sinon : jamais de Province (Or / Platine / attendre $11)
+        return False
+
     if phase == Phase.FINISH:
         return True
     if phase == Phase.CONVERT:
-        # CONVERT : Province OK si éco solide OU piles basses
-        return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN or piles_critical(mem, game)
+        return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN or critical
     if phase == Phase.STALL:
         return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN + 2
-    return piles_critical(mem, game)
+    return critical
 
 
 def allow_duchy(mem: GameMemory, phase: Phase) -> bool:

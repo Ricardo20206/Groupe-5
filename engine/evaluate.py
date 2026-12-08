@@ -110,6 +110,9 @@ def buy_score(
             score -= 35
         if mem.has_colony and bought(mem, CardName.GOLD) < cfg.GOLD_MIN_FOR_GREEN:
             score -= 20
+        # Audit : Province avant 3 Colonies = cause #1 des défaites vs Empire/Mario
+        if mem.has_colony and bought(mem, CardName.COLONY) < cfg.COLONY_BEFORE_PROVINCE:
+            score -= 60
         return score
     if card == CardName.DUCHY:
         thresh = mem.initial_provinces * cfg.FRAC_DUCHY if mem.initial_provinces else 8

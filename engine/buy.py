@@ -113,18 +113,26 @@ def choose_buy(
     ):
         return _return(CardName.PLATINUM)
 
-    # --- Province : course Colonie → Or d'abord jusqu'à densité $11 ---
+    # --- Province : INTERDITE en course Colonie tant que Col < seuil ---
+    cols_owned = bought(mem, CardName.COLONY)
     if money >= 8 and can_buy(game, CardName.PROVINCE):
         if allow_province(mem, game, plan, phase):
-            # Preuve audit : Province tôt tue les tours à $11.
-            if colony_race and can_buy(game, CardName.GOLD) and power < cfg.GOLD_TARGET_COLONY:
-                pass  # Or plutôt que Province
-            elif colony_race and money >= 9 and can_buy(game, CardName.PLATINUM):
+            # Même autorisé : préférer Platine / Or si densité $11 pas là
+            if colony_race and money >= 9 and can_buy(game, CardName.PLATINUM):
                 return _return(CardName.PLATINUM)
+            if (
+                colony_race
+                and can_buy(game, CardName.GOLD)
+                and (
+                    power < cfg.GOLD_TARGET_COLONY
+                    or cols_owned < cfg.COLONY_BEFORE_PROVINCE
+                )
+            ):
+                pass  # Or plutôt que Province
             else:
                 return _return(CardName.PROVINCE)
 
-    # --- $6+ : densifier Or (+ Hireling pour assembler $11) --------
+    # --- $6+ : densifier Or + Hireling (tops : 2–3 Hireling, ~8 Or) --------
     if money >= 6:
         colony_focus = plan in (Plan.COLONY, Plan.HYBRID) or colony_race
         want_more_gold = power < (
@@ -140,18 +148,22 @@ def choose_buy(
                 or bought(mem, CardName.PLATINUM) >= 1
             )
         )
+        hire_have = bought(mem, CardName.HIRELING)
         # Or d'abord tant que densité $11 insuffisante
         if want_more_gold and can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
-        # Puis 1–2 Hireling : pioche permanente pour assembler les Or
+        # Hireling 1 dès 2 Or ; 2–3 une fois Or dense (Empire/Mario)
+        if can_hire and hire_have < 1 and bought(mem, CardName.GOLD) >= 2 and colony_focus:
+            return _return(CardName.HIRELING)
+        if can_hire and hire_have < 2 and not want_more_gold:
+            return _return(CardName.HIRELING)
         if (
             can_hire
-            and bought(mem, CardName.HIRELING) < 1
-            and bought(mem, CardName.GOLD) >= 2
+            and hire_have < 3
+            and not want_more_gold
             and colony_focus
+            and power >= cfg.GOLD_TARGET_COLONY
         ):
-            return _return(CardName.HIRELING)
-        if can_hire and bought(mem, CardName.HIRELING) < 2 and not want_more_gold:
             return _return(CardName.HIRELING)
         if can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
@@ -174,8 +186,8 @@ def choose_buy(
     if phase == Phase.FINISH:
         allow_actions = False
 
-    # Witch : 1 copie max tôt en course Colonie (attaque utile, 2e dilue $11)
-    witch_cap = 1 if (plan in (Plan.COLONY, Plan.HYBRID) and power < cfg.GOLD_TARGET_COLONY) else 2
+    # Witch : tops en jouent 2–5 ; 1 tôt puis 2e après Or minimum
+    witch_cap = 1 if (plan in (Plan.COLONY, Plan.HYBRID) and power < cfg.GOLD_MIN_FOR_GREEN) else 2
     if (
         allow_actions
         and money >= 5
@@ -186,9 +198,43 @@ def choose_buy(
     ):
         return _return(CardName.WITCH)
 
+    # Village d'attaque (FarmingVillage / Village) si Witch déjà là — tops Toulousain
+    if (
+        allow_actions
+        and money >= 4
+        and bought(mem, CardName.WITCH) >= 1
+        and plan in (Plan.COLONY, Plan.HYBRID, Plan.BM)
+    ):
+        for village in (CardName.FARMINGVILLAGE, CardName.VILLAGE, CardName.PORT):
+            if (
+                under_cap(mem, village)
+                and can_buy(game, village)
+                and bought(mem, village) < 2
+                and card_cost(village) <= money
+            ):
+                # Port $4 : 1 achat = 2 Ports — OK ; FarmingVillage $4
+                if village == CardName.PORT and money < 4:
+                    continue
+                if money >= 5 and can_buy(game, CardName.GOLD) and power < cfg.GOLD_MIN_FOR_GREEN:
+                    break  # laisser $5+ pour suite, villages à $4
+                if money <= 4 or village != CardName.PORT:
+                    return _return(village)
+
+    # Market en course Colonie : 1–2 copies pour multi-Colonie (Empire ~1.3 Market)
+    if (
+        allow_actions
+        and money >= 5
+        and plan in (Plan.COLONY, Plan.HYBRID)
+        and under_cap(mem, CardName.MARKET)
+        and can_buy(game, CardName.MARKET)
+        and bought(mem, CardName.MARKET) < (2 if power >= cfg.GOLD_MIN_FOR_GREEN else 1)
+        and power >= 3
+        and not (can_buy(game, CardName.GOLD) and power < cfg.GOLD_TARGET_COLONY and money >= 6)
+    ):
+        return _return(CardName.MARKET)
+
     # --- Moteur multi-gain Jardins (Market/Festival/Workshop/Woodcutter) ---
     # Preuve : Bowser 3×Market → 3 Jardins/tour ; KOOPA Festival → 2 Jardins/tour
-    # Placé avant Lab en HYBRID : le multi-achat bat +2 cartes pour le scoring Jardins.
     eng = gardens_engine_strength(game)
     gardens_focus = plan in (Plan.GARDENS, Plan.HYBRID)
     if allow_actions and gardens_focus:
@@ -246,29 +292,29 @@ def choose_buy(
     ):
         return _return(CardName.LABORATORY)
 
-    # Jardins : plan pur dès moteur prêt ; hybrid si Or dense OU moteur multi-buy déjà là
+    # Jardins : seulement après moteur multi-buy (pas dès t12 comme les défaites G5)
+    buy_engine_have = (
+        bought(mem, CardName.MARKET)
+        + bought(mem, CardName.FESTIVAL)
+        + bought(mem, CardName.WORKSHOP)
+        + bought(mem, CardName.WOODCUTTER)
+    )
     if (
         money >= 4
         and plan == Plan.GARDENS
         and under_cap(mem, CardName.GARDENS)
         and can_buy(game, CardName.GARDENS)
-        and (
-            phase in (Phase.CONVERT, Phase.FINISH)
-            or power >= 2
-            or bought(mem, CardName.MARKET) + bought(mem, CardName.WORKSHOP) >= 1
-            or bought(mem, CardName.GARDENS) >= 1
-        )
+        and phase in (Phase.CONVERT, Phase.FINISH)
+        and (buy_engine_have >= 1 or power >= 3 or bought(mem, CardName.GARDENS) >= 2)
     ):
         return _return(CardName.GARDENS)
     hybrid_gardens_ready = (
         power >= cfg.GOLD_TARGET_COLONY
-        or (
-            power >= cfg.GOLD_MIN_FOR_GREEN
-            and bought(mem, CardName.MARKET) + bought(mem, CardName.FESTIVAL)
-            + bought(mem, CardName.WORKSHOP)
-            >= 1
-        )
-        or gardens_marginal_vp(mem, game) >= 8
+        and buy_engine_have >= 1
+    ) or (
+        power >= cfg.GOLD_MIN_FOR_GREEN
+        and buy_engine_have >= 2
+        and cols_owned >= cfg.COLONY_BEFORE_PROVINCE
     )
     if (
         money >= 4
@@ -276,8 +322,8 @@ def choose_buy(
         and under_cap(mem, CardName.GARDENS)
         and can_buy(game, CardName.GARDENS)
         and hybrid_gardens_ready
-        and phase in (Phase.CONVERT, Phase.FINISH, Phase.DEVELOP)
-        and (phase != Phase.DEVELOP or money < 6 or not can_buy(game, CardName.GOLD))
+        and phase in (Phase.CONVERT, Phase.FINISH)
+        and (money < 6 or not can_buy(game, CardName.GOLD) or power >= cfg.GOLD_TARGET_COLONY)
     ):
         return _return(CardName.GARDENS)
 
@@ -427,8 +473,22 @@ def choose_buy(
             ) + 1:
                 return _return(best)
 
-    if money >= 3 and can_buy(game, CardName.SILVER):
+    # Soft-cap Argent : tops n'en spam pas 25–35 (défaites G5)
+    if (
+        money >= 3
+        and can_buy(game, CardName.SILVER)
+        and bought(mem, CardName.SILVER) < cfg.SILVER_SOFT_CAP
+    ):
         return _return(CardName.SILVER)
+    if (
+        money >= 3
+        and can_buy(game, CardName.SILVER)
+        and bought(mem, CardName.SILVER) >= cfg.SILVER_SOFT_CAP
+        and bought(mem, CardName.GOLD) < 2
+    ):
+        # Encore tôt sans Or : 1–2 Silver de plus max
+        if bought(mem, CardName.SILVER) < cfg.SILVER_SOFT_CAP + 2:
+            return _return(CardName.SILVER)
 
     # Domaines : presque jamais hors plan Jardins / finish
     if money >= 2 and can_buy(game, CardName.ESTATE) and allow_estate(mem, plan, phase):
