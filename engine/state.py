@@ -96,6 +96,7 @@ def under_cap(mem: GameMemory, card: CardName) -> bool:
 
 
 def approx_deck_size(mem: GameMemory) -> int:
+    # Départ Dopynion : 3 Estates + 6 Coppers + 1 CursedGold = 10.
     return 10 + sum(mem.bought.values())
 
 
@@ -149,5 +150,7 @@ def phase_name(mem: GameMemory) -> str:
 
 
 def register_buy(mem: GameMemory, card: CardName) -> None:
-    mem.bought[card] = bought(mem, card) + 1
+    # Port : le moteur donne 2 exemplaires pour 1 achat.
+    extra = 1 if card == CardName.PORT else 0
+    mem.bought[card] = bought(mem, card) + 1 + extra
     mem.buys_log.append(card.value)

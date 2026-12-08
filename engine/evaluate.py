@@ -68,7 +68,12 @@ def attack_value(card: CardName, mem: GameMemory) -> float:
     return 0.0
 
 
-def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
+def buy_score(
+    card: CardName,
+    mem: GameMemory,
+    money: int,
+    plan: str | None = None,
+) -> float:
     """Score d'achat : plus haut = mieux. Cards non achetables → -inf géré ailleurs."""
     cls = card_cls(card)
     if cls is None:
@@ -82,8 +87,9 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
         phase = "mid"
 
     score = 0.0
+    gardens_plan = plan == "gardens" or (plan is None and mem.gardens_board)
 
-    # Victoire
+    # Victoire — pénalité forte si green trop tôt (diagnostic Einstein).
     if card == CardName.COLONY:
         score += 10 * cfg.W_VP + (40 if money >= 11 else 0)
         if phase == "late":
@@ -94,28 +100,40 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
         if phase == "late":
             score += 25
         if mem.has_colony and money >= 11:
-            score -= 15  # préférer Colonie si $11+
+            score -= 15
+        # Coût d'opportunité Or en early/mid
+        if phase == "early":
+            score -= 50
+        elif phase == "mid" and bought(mem, CardName.GOLD) < cfg.GOLD_MIN_FOR_GREEN:
+            score -= 35
+        if mem.has_colony and bought(mem, CardName.GOLD) < cfg.GOLD_MIN_FOR_GREEN:
+            score -= 20
         return score
     if card == CardName.DUCHY:
         thresh = mem.initial_provinces * cfg.FRAC_DUCHY if mem.initial_provinces else 8
         if mem.provinces_left <= thresh or (
-            mem.has_colony and mem.colonies_left <= (mem.initial_colonies * cfg.FRAC_COLONY_GREEN)
+            mem.has_colony
+            and mem.colonies_left <= (mem.initial_colonies * cfg.FRAC_COLONY_GREEN)
         ):
             score += 3 * cfg.W_VP + 20
         else:
-            score -= 25
+            score -= 40
         return score
     if card == CardName.ESTATE:
+        if gardens_plan and bought(mem, CardName.GARDENS) >= 4:
+            score += 6 + approx_deck_size(mem) * 0.15
+            return score
         thresh = mem.initial_provinces * cfg.FRAC_ESTATE if mem.initial_provinces else 4
         if mem.provinces_left <= thresh:
             score += 1 * cfg.W_VP + 8
         else:
-            score -= 40
+            score -= 55
         return score
     if card == CardName.GARDENS:
         if not mem.gardens_board:
             return -50
-        # Alves : ~11 Jardins dans les wins — forte valeur dès qu'il y a de l'éco.
+        if not gardens_plan and bought(mem, CardName.GOLD) < 2:
+            return -15
         if bought(mem, CardName.GOLD) >= 1 or bought(mem, CardName.PLATINUM) >= 1:
             score += 22 + approx_deck_size(mem) * 0.5
         elif mem.provinces_left <= (
@@ -127,6 +145,9 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
         return score
     if card == CardName.CURSE:
         return -1000
+    if card == CardName.CURSEDGOLD:
+        # Trésor de départ : ne pas "acheter" ; score bas si proposé
+        return -30
 
     # Trésors
     if card == CardName.PLATINUM:
@@ -137,7 +158,9 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
     if card == CardName.GOLD:
         score += 3 * cfg.W_MONEY + 22
         if phase == "early":
-            score += 6
+            score += 10
+        if bought(mem, CardName.GOLD) < cfg.GOLD_MIN_FOR_GREEN:
+            score += 12
         return score
     if card == CardName.SILVER:
         score += 2 * cfg.W_MONEY + 10
@@ -229,6 +252,29 @@ def buy_score(card: CardName, mem: GameMemory, money: int) -> float:
         score += 10 if phase != "late" else 4
     if card == CardName.BANDIT:
         score += 12
+    if card == CardName.MAGPIE:
+        # +1 carte/+1 action + trésor ou copie : fort en early et Jardins.
+        score += 16
+        if phase == "early":
+            score += 8
+        if gardens_plan:
+            score += 10
+        if bought(mem, CardName.MAGPIE) >= 3:
+            score -= 6
+    if card == CardName.PORT:
+        # 1 achat = 2 Ports (+1 carte/+2 actions chacun).
+        score += 18
+        if need_village(mem) or gardens_plan:
+            score += 10
+        if bought(mem, CardName.PORT) >= 2:
+            score -= 12
+    if card == CardName.HARVEST:
+        # En pratique ~2–3 cartes ; utile deck diversifié, pas un Lab.
+        score += 9
+        if gardens_plan:
+            score += 4
+        if phase == "late":
+            score -= 6
 
     # Synergies simples
     if card == CardName.CHAPEL and mem.attack_board:
@@ -288,4 +334,4 @@ def keep_value(card: CardName) -> int:
 
 
 def gain_score(card: CardName, mem: GameMemory) -> float:
-    return buy_score(card, mem, money=8)
+    return buy_score(card, mem, money=8, plan=None)

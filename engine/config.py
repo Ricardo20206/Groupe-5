@@ -10,7 +10,7 @@ CAPS: dict[CardName, int] = {
     CardName.MILITIA: 1,
     CardName.BANDIT: 1,
     CardName.SMITHY: 1,
-    CardName.HIRELING: 4,  # Toulousain ~3.1 Hireling / win
+    CardName.HIRELING: 3,
     CardName.LABORATORY: 2,
     CardName.FESTIVAL: 2,
     CardName.LIBRARY: 2,
@@ -19,7 +19,7 @@ CAPS: dict[CardName, int] = {
     CardName.ADVENTURER: 1,
     CardName.VILLAGE: 1,
     CardName.FARMINGVILLAGE: 1,
-    CardName.PORT: 1,
+    CardName.PORT: 2,  # chaque achat donne 2 Ports → jusqu'à 4
     CardName.CHAPEL: 1,
     CardName.MINE: 1,
     CardName.MONEYLENDER: 1,
@@ -32,19 +32,31 @@ CAPS: dict[CardName, int] = {
     CardName.DISTANTSHORE: 2,
     CardName.MAGNATE: 1,
     CardName.POACHER: 1,
+    CardName.MAGPIE: 5,  # multiplication Jardins / rotation
+    CardName.HARVEST: 1,
     CardName.GARDENS: 12,
     CardName.WOODCUTTER: 1,
 }
 
-# Fractions de la pile Province initiale (compatible stocks ×5).
-FRAC_STOP_ACTIONS = 0.22
-FRAC_DUCHY = 0.32  # plus tard si Colonie (Tops green plus tard)
-FRAC_GARDENS = 0.70  # Jardins plus tôt (tops ~12 Jardins)
-FRAC_ESTATE = 0.18
-FRAC_COLONY_GREEN = 0.35
-# Sous ce ratio Provinces, on autorise Province même en mode Colonie.
-# 0.35 était trop strict (Einstein skip Province trop longtemps → WR↓).
-FRAC_PROVINCE_OK_WITH_COLONY = 0.48
+# Fractions de piles (stocks ×5) — green plus TARDIF (tops ~t50–60).
+FRAC_STOP_ACTIONS = 0.18
+FRAC_DUCHY = 0.22
+FRAC_GARDENS = 0.75
+FRAC_ESTATE = 0.10
+FRAC_COLONY_GREEN = 0.28
+# Sous ces ratios, on FORCE le green même si l'éco est moyenne.
+FRAC_COLONY_FORCE_GREEN = 0.40
+FRAC_PROVINCE_FORCE_GREEN = 0.35
+# Ancien seuil Province-en-course-Colonie (conservé pour compat).
+FRAC_PROVINCE_OK_WITH_COLONY = 0.55
+
+# Éco minimale avant conversion VP (diagnostic : wins ~15 Or, losses ~10).
+GOLD_MIN_FOR_GREEN = 3  # Or + 2×Platine (via eco_power)
+GOLD_MIN_BM_GREEN = 3
+
+# Écart de score estimé pour finish / stall.
+LEAD_FINISH = 8
+LEAD_STALL = -25
 
 # Pondérations d'évaluation d'achat.
 W_VP = 12.0
@@ -58,7 +70,6 @@ W_PERM_DRAW = 14.0  # Hireling
 W_SYNERGY = 3.0
 W_OVERLOAD_PENALTY = 4.0
 
-# Phases (ratios de piles VP restantes, pas n° de tour).
-PHASE_EARLY = 0.75   # > 75% provinces restantes
-PHASE_MID = 0.40     # entre 40% et 75%
-# sinon LATE
+# Phases (fractions de piles VP restantes).
+PHASE_EARLY = 0.70
+PHASE_MID = 0.40

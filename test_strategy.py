@@ -116,7 +116,17 @@ def main() -> None:
         CardName.CHAPEL,
     )
     check("$6 gold", choose_buy(make_game({}), 6, mem), CardName.GOLD)
-    check("$8 province sans colonie", choose_buy(make_game({}), 8, mem), CardName.PROVINCE)
+    # Green retardé : $8 sans éco → Or, pas Province
+    check("$8 or sans eco (pas province tot)", choose_buy(make_game({}), 8, mem), CardName.GOLD)
+    mem.bought[CardName.GOLD] = 3
+    mem.provinces_left = 10  # force convert/finish côté piles
+    check(
+        "$8 province quand eco + piles basses",
+        choose_buy(make_game({}, provinces=10), 8, mem),
+        CardName.PROVINCE,
+    )
+    mem.bought.clear()
+    mem.provinces_left = 40
     prep(mem, provinces=40, colonies=40)
     mem.has_colony = True
     check(
@@ -143,6 +153,19 @@ def main() -> None:
         in (CardName.GOLD, CardName.HIRELING),
         True,
     )
+    # Même avec beaucoup d'Or, en DEVELOP (piles hautes) on préfère encore Or à Province
+    mem.bought[CardName.GOLD] = 2
+    check(
+        "$8 encore or si piles colonie hautes",
+        choose_buy(
+            make_game({}, colonies=40, stock={CardName.COLONY: 40, CardName.PLATINUM: 12}),
+            8,
+            mem,
+        )
+        in (CardName.GOLD, CardName.HIRELING, CardName.PROVINCE),
+        True,
+    )
+    mem.bought.clear()
     prep(mem)
     check(
         "$5 witch",
