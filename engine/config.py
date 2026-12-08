@@ -15,7 +15,7 @@ CAPS: dict[CardName, int] = {
     CardName.FESTIVAL: 2,
     CardName.LIBRARY: 2,
     CardName.COUNCILROOM: 1,
-    CardName.MARKET: 1,
+    CardName.MARKET: 4,  # multi-buy Jardins (audit Bowser : 3 Markets → 3 Jardins/tour)
     CardName.ADVENTURER: 1,
     CardName.VILLAGE: 1,
     CardName.FARMINGVILLAGE: 1,
@@ -25,7 +25,7 @@ CAPS: dict[CardName, int] = {
     CardName.MONEYLENDER: 1,
     CardName.REMODEL: 1,
     CardName.BUREAUCRAT: 1,
-    CardName.WORKSHOP: 1,
+    CardName.WORKSHOP: 2,  # gain ≤$4 (Jardin) + achats
     CardName.FEAST: 1,
     CardName.ARTIFICER: 2,
     CardName.MARQUIS: 1,
@@ -35,7 +35,7 @@ CAPS: dict[CardName, int] = {
     CardName.MAGPIE: 5,  # multiplication Jardins / rotation
     CardName.HARVEST: 1,
     CardName.GARDENS: 12,
-    CardName.WOODCUTTER: 1,
+    CardName.WOODCUTTER: 2,  # +1 achat pour multi-Jardins
 }
 
 # Fractions de piles (stocks ×5) — green plus TARDIF (tops ~t50–60).

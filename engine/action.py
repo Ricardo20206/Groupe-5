@@ -28,9 +28,8 @@ def choose_action(hand: Cards | None, game: Game) -> CardName | None:
         if junk > 0:
             return CardName.CHAPEL
 
-    if hand_qty(hand, CardName.WORKSHOP) > 0 and gardens:
-        return CardName.WORKSHOP
-
+    # Ne pas jouer Workshop avant Market/Festival : les +achats doivent
+    # être actifs pour enchaîner gain Workshop + 2–3 achats Jardins (preuve Bowser).
     non_terminals: list[tuple[CardName, type[Card]]] = []
     terminals: list[tuple[CardName, type[Card]]] = []
 
@@ -93,7 +92,8 @@ def choose_action(hand: Cards | None, game: Game) -> CardName | None:
         elif name == CardName.LIBRARY:
             prio = 24
         elif name == CardName.WORKSHOP:
-            prio = 20
+            # Après les non-terminaux (+achats) ; prioritaire vs autres terminaux si Jardins
+            prio = 38 if gardens else 20
         elif name == CardName.BUREAUCRAT:
             prio = 18
         elif name == CardName.REMODEL:

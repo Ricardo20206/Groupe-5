@@ -86,8 +86,19 @@ def confirm_discard_deck() -> bool:
 
 
 def choose_gain(cards: list[CardName], mem: GameMemory) -> CardName:
+    """Workshop / Feast / etc. : prioriser Jardins si moteur Jardins actif."""
     if not cards:
         raise ValueError("empty gain list")
+    if CardName.GARDENS in cards and (
+        mem.gardens_board
+        and (
+            bought(mem, CardName.WORKSHOP) >= 1
+            or bought(mem, CardName.WOODCUTTER) >= 1
+            or bought(mem, CardName.MARKET) >= 1
+            or bought(mem, CardName.GARDENS) >= 1
+        )
+    ):
+        return CardName.GARDENS
     return max(cards, key=lambda c: gain_score(c, mem))
 
 

@@ -14,6 +14,8 @@ from engine.endgame import (
     allow_province,
     decide_phase,
     eco_power,
+    gardens_engine_strength,
+    gardens_marginal_vp,
     select_plan,
 )
 from engine.evaluate import action_overload, buy_score, need_village
@@ -54,9 +56,6 @@ def choose_buy(
     hand: Cards | None = None,
 ) -> CardName | None:
     del hand
-    if money <= 0:
-        return None
-
     provinces_left = stock_qty(game.stock, CardName.PROVINCE)
     colonies_left = stock_qty(game.stock, CardName.COLONY)
     init_p = mem.initial_provinces or provinces_left or 40
@@ -66,6 +65,19 @@ def choose_buy(
     plan = select_plan(mem, game)
     phase = decide_phase(mem, game, plan)
     power = eco_power(mem)
+
+    # $0 : padding Cuivre en plan Jardins (audit Bowser : 21 Cuivres pour taille deck)
+    if money < 0:
+        return None
+    if money == 0:
+        if (
+            plan in (Plan.GARDENS, Plan.HYBRID)
+            and bought(mem, CardName.GARDENS) >= 3
+            and can_buy(game, CardName.COPPER)
+            and phase in (Phase.CONVERT, Phase.FINISH)
+        ):
+            return CardName.COPPER
+        return None
 
     def _return(card: CardName | None) -> CardName | None:
         try:
@@ -174,6 +186,55 @@ def choose_buy(
     ):
         return _return(CardName.WITCH)
 
+    # --- Moteur multi-gain Jardins (Market/Festival/Workshop/Woodcutter) ---
+    # Preuve : Bowser 3×Market → 3 Jardins/tour ; KOOPA Festival → 2 Jardins/tour
+    # Placé avant Lab en HYBRID : le multi-achat bat +2 cartes pour le scoring Jardins.
+    eng = gardens_engine_strength(game)
+    gardens_focus = plan in (Plan.GARDENS, Plan.HYBRID)
+    if allow_actions and gardens_focus:
+        # Market $5 : +1 carte +1 action +$1 +1 achat — pièce maîtresse multi-Jardins
+        market_cap = 4 if plan == Plan.GARDENS else (3 if power >= cfg.GOLD_MIN_FOR_GREEN else 1)
+        if (
+            money >= 5
+            and under_cap(mem, CardName.MARKET)
+            and can_buy(game, CardName.MARKET)
+            and bought(mem, CardName.MARKET) < market_cap
+            and (plan == Plan.GARDENS or power >= 3 or bought(mem, CardName.GARDENS) >= 1)
+        ):
+            return _return(CardName.MARKET)
+        # Festival $5 : +2 actions +$2 +1 achat
+        fest_cap = 2 if plan == Plan.GARDENS else 1
+        if (
+            money >= 5
+            and under_cap(mem, CardName.FESTIVAL)
+            and can_buy(game, CardName.FESTIVAL)
+            and bought(mem, CardName.FESTIVAL) < fest_cap
+            and (plan == Plan.GARDENS or power >= 3)
+        ):
+            return _return(CardName.FESTIVAL)
+        # Workshop $3 : gain gratuit Jardin (≤$4) → potentiel 3 Jardins/tour avec +buys
+        ws_want = 2 if plan == Plan.GARDENS or eng >= 4 else 1
+        if (
+            money >= 3
+            and money < 6
+            and under_cap(mem, CardName.WORKSHOP)
+            and can_buy(game, CardName.WORKSHOP)
+            and bought(mem, CardName.WORKSHOP) < ws_want
+            and (plan == Plan.GARDENS or bought(mem, CardName.GOLD) >= 2)
+        ):
+            return _return(CardName.WORKSHOP)
+        # Woodcutter $3 : +1 achat +$2
+        wc_want = 2 if plan == Plan.GARDENS else 1
+        if (
+            money >= 3
+            and money < 6
+            and under_cap(mem, CardName.WOODCUTTER)
+            and can_buy(game, CardName.WOODCUTTER)
+            and bought(mem, CardName.WOODCUTTER) < wc_want
+            and (plan == Plan.GARDENS or bought(mem, CardName.GOLD) >= 2)
+        ):
+            return _return(CardName.WOODCUTTER)
+
     # Laboratory après 2 Or : +2 cartes → assemble mieux Or/Argent pour $11
     if (
         allow_actions
@@ -185,7 +246,7 @@ def choose_buy(
     ):
         return _return(CardName.LABORATORY)
 
-    # Jardins : hybrid seulement si Or déjà dense (sinon cadence Colonie d'abord)
+    # Jardins : plan pur dès moteur prêt ; hybrid si Or dense OU moteur multi-buy déjà là
     if (
         money >= 4
         and plan == Plan.GARDENS
@@ -193,17 +254,30 @@ def choose_buy(
         and can_buy(game, CardName.GARDENS)
         and (
             phase in (Phase.CONVERT, Phase.FINISH)
-            or power >= 3
+            or power >= 2
+            or bought(mem, CardName.MARKET) + bought(mem, CardName.WORKSHOP) >= 1
+            or bought(mem, CardName.GARDENS) >= 1
         )
     ):
         return _return(CardName.GARDENS)
+    hybrid_gardens_ready = (
+        power >= cfg.GOLD_TARGET_COLONY
+        or (
+            power >= cfg.GOLD_MIN_FOR_GREEN
+            and bought(mem, CardName.MARKET) + bought(mem, CardName.FESTIVAL)
+            + bought(mem, CardName.WORKSHOP)
+            >= 1
+        )
+        or gardens_marginal_vp(mem, game) >= 8
+    )
     if (
         money >= 4
         and plan == Plan.HYBRID
         and under_cap(mem, CardName.GARDENS)
         and can_buy(game, CardName.GARDENS)
-        and power >= cfg.GOLD_TARGET_COLONY
-        and phase in (Phase.CONVERT, Phase.FINISH)
+        and hybrid_gardens_ready
+        and phase in (Phase.CONVERT, Phase.FINISH, Phase.DEVELOP)
+        and (phase != Phase.DEVELOP or money < 6 or not can_buy(game, CardName.GOLD))
     ):
         return _return(CardName.GARDENS)
 
@@ -330,6 +404,21 @@ def choose_buy(
                     CardName.PORT,
                 )
             ]
+        # En plan Jardins, garder Market/Festival/Workshop/Woodcutter dans le splash
+        if plan in (Plan.GARDENS, Plan.HYBRID):
+            for must in (
+                CardName.MARKET,
+                CardName.FESTIVAL,
+                CardName.WORKSHOP,
+                CardName.WOODCUTTER,
+            ):
+                if (
+                    must not in cands
+                    and can_buy(game, must)
+                    and under_cap(mem, must)
+                    and card_cost(must) <= money
+                ):
+                    cands.append(must)
 
         if cands:
             best = max(cands, key=lambda c: buy_score(c, mem, money, plan=plan.value))

@@ -24,24 +24,127 @@ class Plan(str, Enum):
     BM = "bm"
 
 
+def gardens_engine_strength(game: Game) -> int:
+    """
+    Force du moteur d'acquisition / multi-achats pour Jardins.
+
+    Preuve audit tops (≥400–600 VP) :
+    - Festival / Market → 2–3 Jardins achetés dans le même tour
+    - Workshop → gain gratuit ≤$4 (Jardin) + achats
+    - Woodcutter → +1 achat +$2
+    Magpie/Port seuls diluent la course Colonie sans autant de multi-gains.
+    """
+    q = game.stock.quantities
+    score = 0
+    if CardName.WORKSHOP in q:
+        score += 3
+    if CardName.WOODCUTTER in q:
+        score += 2
+    if CardName.FESTIVAL in q:
+        score += 2
+    if CardName.MARKET in q:
+        score += 2
+    if CardName.PORT in q:
+        score += 1
+    if CardName.MAGPIE in q:
+        score += 1
+    if CardName.COUNCILROOM in q:
+        score += 1
+    return score
+
+
+def estimate_gardens_end_vp(mem: GameMemory, game: Game, engine: int) -> float:
+    """
+    VP Jardins attendus en fin de partie (deck projeté, pas taille actuelle).
+
+    Croissance : ~0.9 carte/tour BM ; ~1.4 avec Workshop/Woodcutter ; ~1.8 multi-buy.
+    """
+    del game
+    deck_now = approx_deck_size(mem)
+    # Tours restants approx via piles VP (parties tops ~100–150 tours, mid ~40–70 restants)
+    init_p = mem.initial_provinces or 40
+    init_c = mem.initial_colonies or (40 if mem.has_colony else 0)
+    pile_pressure = 0.0
+    if init_p:
+        pile_pressure = 1.0 - (mem.provinces_left / init_p)
+    if mem.has_colony and init_c:
+        pile_pressure = max(pile_pressure, 1.0 - (mem.colonies_left / init_c))
+    turns_left = max(12, int(55 * (1.0 - 0.7 * pile_pressure)))
+
+    growth = 0.85
+    if engine >= 5:
+        growth = 1.85
+    elif engine >= 3:
+        growth = 1.45
+    elif engine >= 1:
+        growth = 1.15
+
+    owned_g = bought(mem, CardName.GARDENS)
+    # Cap pile Jardins typique 12 ; on vise 8–12 si moteur fort
+    target_g = min(12, owned_g + (8 if engine >= 3 else 5 if engine >= 1 else 2))
+    cards_from_g = max(0, target_g - owned_g)
+    # + estates/duchies/padding en plan jardins
+    padding = min(20, int(turns_left * 0.25)) if engine >= 2 else 0
+    end_deck = deck_now + int(turns_left * growth) + cards_from_g + padding
+    return float(target_g * (end_deck // 10))
+
+
+def estimate_colony_end_vp(mem: GameMemory) -> float:
+    """VP Colonies+Provinces attendus si on densifie $11 (cadence tops ~9–12 Col)."""
+    goldish = eco_power(mem)
+    init_c = mem.initial_colonies or 40
+    left = mem.colonies_left if mem.has_colony else 0
+    if not mem.has_colony:
+        # BM provinces
+        target_p = 6 if goldish >= 4 else 4
+        return float(target_p * 6)
+    # Densité Or → plus de Colonies
+    if goldish >= cfg.GOLD_TARGET_COLONY:
+        target = 10
+    elif goldish >= cfg.GOLD_MIN_FOR_GREEN:
+        target = 8
+    else:
+        target = 6
+    owned = bought(mem, CardName.COLONY)
+    # On ne prend pas toute la pile adverse
+    obtainable = min(left, max(0, target - owned))
+    # Provinces secondaires
+    prov = 3 if goldish >= cfg.GOLD_MIN_FOR_GREEN else 1
+    return float(owned * 10 + obtainable * 10 + prov * 6)
+
+
 def select_plan(mem: GameMemory, game: Game) -> Plan:
     """
-    Plan selon rentabilité attendue, pas un override Jardins systématique.
+    Compare rendement attendu Colonie / Jardins / Hybride.
 
-    Preuve audit : Gardens+Magpie forçait GARDENS et coupait la course Colonie.
+    Preuve audit : Magpie seul forçait GARDENS et coupait la Colonie.
+    Ne basculer Jardins/Hybride que si moteur d'acquisition réel (WS/WC/Fest/Market).
     """
-    has_magpie = CardName.MAGPIE in game.stock.quantities
-    has_port = CardName.PORT in game.stock.quantities
-    has_workshop = CardName.WORKSHOP in game.stock.quantities
-    has_wood = CardName.WOODCUTTER in game.stock.quantities
-    gardens_support = has_magpie or has_port or has_workshop or has_wood
+    engine = gardens_engine_strength(game)
+    strong_gain = engine >= 3  # ex. Workshop, ou Festival+Market, ou WC+Fest…
+    soft_only = engine > 0 and not strong_gain  # Magpie/Port seuls
 
-    if mem.has_colony and mem.gardens_board and gardens_support:
-        return Plan.HYBRID
-    if mem.gardens_board and gardens_support and not mem.has_colony:
-        return Plan.GARDENS
-    if mem.has_colony:
+    if mem.has_colony and mem.gardens_board and strong_gain:
+        # Hybride si les deux plans sont compétitifs
+        g_vp = estimate_gardens_end_vp(mem, game, engine)
+        c_vp = estimate_colony_end_vp(mem)
+        # Hybride : Colonie + une partie des Jardins (~60% du plan pur)
+        hybrid_vp = c_vp * 0.85 + g_vp * 0.55
+        if hybrid_vp >= max(c_vp, g_vp) * 0.92:
+            return Plan.HYBRID
+        if g_vp > c_vp * 1.12:
+            return Plan.GARDENS
         return Plan.COLONY
+
+    if mem.gardens_board and not mem.has_colony:
+        return Plan.GARDENS if engine >= 1 else Plan.BM
+
+    if mem.has_colony:
+        # Magpie/Port seuls → rester COLONY (cadence $11)
+        if mem.gardens_board and soft_only:
+            return Plan.COLONY
+        return Plan.COLONY
+
     if mem.gardens_board:
         return Plan.GARDENS
     return Plan.BM
@@ -176,11 +279,17 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
     if plan == Plan.GARDENS:
         g = bought(mem, CardName.GARDENS)
         deck = approx_deck_size(mem)
-        if goldish < 3 and g < 4:
+        buy_engine = (
+            bought(mem, CardName.MARKET)
+            + bought(mem, CardName.FESTIVAL)
+            + bought(mem, CardName.WORKSHOP)
+            + bought(mem, CardName.WOODCUTTER)
+        )
+        if goldish < 2 and g < 2 and buy_engine < 1:
             return Phase.DEVELOP
         if g >= 5 and deck >= 45:
             return Phase.CONVERT if prov_frac > 0.22 else Phase.FINISH
-        if goldish >= 3 and g >= 2:
+        if buy_engine >= 2 or g >= 2 or goldish >= 2:
             return Phase.CONVERT
         return Phase.DEVELOP
 
@@ -224,6 +333,27 @@ def allow_estate(mem: GameMemory, plan: Plan, phase: Phase) -> bool:
 
 
 def gardens_expected_vp(mem: GameMemory, extra_cards: int = 0) -> int:
-    """Valeur Jardins = n_gardens × floor(deck/10)."""
+    """Valeur Jardins actuelle = n_gardens × floor(deck/10)."""
     deck = approx_deck_size(mem) + extra_cards
     return bought(mem, CardName.GARDENS) * (deck // 10)
+
+
+def gardens_marginal_vp(mem: GameMemory, game: Game, extra_cards: int = 1) -> int:
+    """
+    Gain marginal d'un Jardin supplémentaire, deck projeté en fin de partie.
+    """
+    engine = gardens_engine_strength(game)
+    before = estimate_gardens_end_vp(mem, game, engine)
+    # simuler +1 jardin + cartes
+    owned = bought(mem, CardName.GARDENS)
+    mem.bought[CardName.GARDENS] = owned + 1
+    try:
+        after = estimate_gardens_end_vp(mem, game, engine)
+        # approx : +extra_cards sur le deck projeté
+        end_bonus = (extra_cards // 10) * (owned + 1)
+        return int(after - before) + end_bonus
+    finally:
+        if owned:
+            mem.bought[CardName.GARDENS] = owned
+        else:
+            mem.bought.pop(CardName.GARDENS, None)

@@ -223,7 +223,7 @@ def buy_score(
     if card == CardName.ADVENTURER:
         score += 10
     if card == CardName.WOODCUTTER:
-        score += 8 if mem.gardens_board or phase == "late" else 3
+        score += 14 if gardens_plan else (8 if mem.gardens_board or phase == "late" else 3)
     if card == CardName.COUNCILROOM:
         score += 6  # donne des cartes aux adversaires
     if card == CardName.MINE:
@@ -231,13 +231,21 @@ def buy_score(
     if card == CardName.MONEYLENDER:
         score += 11 if phase == "early" else 6
     if card == CardName.WORKSHOP:
-        score += 9 if mem.gardens_board and not mem.attack_board else 2
+        score += 18 if gardens_plan else (
+            9 if mem.gardens_board and not mem.attack_board else 2
+        )
     if card == CardName.FEAST:
         score += 7
     if card in (CardName.VILLAGE, CardName.FARMINGVILLAGE, CardName.PORT):
         score += 14 if need_village(mem) else -5
     if card == CardName.MARKET:
-        score += 10 if village_actions(mem) >= 1 else 3
+        # Audit Bowser : 3–4 Markets → jusqu'à 3 Jardins / tour
+        if gardens_plan:
+            score += 22
+            if bought(mem, CardName.MARKET) >= 3:
+                score -= 6
+        else:
+            score += 10 if village_actions(mem) >= 1 else 3
     if card == CardName.SMITHY:
         score += 9 if terminal_actions(mem) >= 1 else 5
     if card == CardName.REMODEL:
@@ -283,6 +291,8 @@ def buy_score(
         score += cfg.W_SYNERGY * 2
     if card == CardName.FESTIVAL and bought(mem, CardName.WITCH) >= 1:
         score += cfg.W_SYNERGY * 2
+    if card == CardName.FESTIVAL and gardens_plan:
+        score += 12
 
     # Pénalité si trop d'exemplaires
     score -= bought(mem, card) * 4
