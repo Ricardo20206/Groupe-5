@@ -20,20 +20,30 @@ class Phase(str, Enum):
 class Plan(str, Enum):
     COLONY = "colony"
     GARDENS = "gardens"
-    BM = "bm"  # big money / provinces
+    HYBRID = "hybrid"  # Colonie + Jardins possibles
+    BM = "bm"
 
 
 def select_plan(mem: GameMemory, game: Game) -> Plan:
-    """Choisit un plan cohérent selon le royaume (pas de Jardins forcés)."""
+    """
+    Plan selon rentabilité attendue, pas un override Jardins systématique.
+
+    Preuve audit : Gardens+Magpie forçait GARDENS et coupait la course Colonie.
+    """
     has_magpie = CardName.MAGPIE in game.stock.quantities
     has_port = CardName.PORT in game.stock.quantities
     has_workshop = CardName.WORKSHOP in game.stock.quantities
     has_wood = CardName.WOODCUTTER in game.stock.quantities
     gardens_support = has_magpie or has_port or has_workshop or has_wood
-    if mem.gardens_board and gardens_support:
+
+    if mem.has_colony and mem.gardens_board and gardens_support:
+        return Plan.HYBRID
+    if mem.gardens_board and gardens_support and not mem.has_colony:
         return Plan.GARDENS
     if mem.has_colony:
         return Plan.COLONY
+    if mem.gardens_board:
+        return Plan.GARDENS
     return Plan.BM
 
 
@@ -59,7 +69,6 @@ def estimate_our_vp(mem: GameMemory) -> int:
 
 
 def visible_scores(game: Game) -> tuple[int | None, list[int]]:
-    """Retourne (notre score visible, scores adverses). Incertain si absents."""
     us = find_our_player(game)
     our: int | None = None
     others: list[int] = []
@@ -78,105 +87,137 @@ def visible_scores(game: Game) -> tuple[int | None, list[int]]:
     return our, others
 
 
+def scores_are_informative(our: int | None, others: list[int]) -> bool:
+    """
+    Les scores API restent souvent à 0 pendant la partie.
+    lead=0 + conf haute déclenchait FINISH dès 4 Or (bug a33eb93).
+    """
+    if our is None:
+        return False
+    vals = [our, *others]
+    # Au moins un score non nul, ou écart réel entre joueurs
+    if any(v != 0 for v in vals):
+        return True
+    if others and (max(others) != min(others) or our != others[0]):
+        return True
+    return False
+
+
 def lead_estimate(mem: GameMemory, game: Game) -> tuple[int, float]:
-    """
-    Écart estimé (nous - meilleur adverse).
-    Retourne (écart, confiance 0..1).
-    """
+    """Écart estimé (nous - meilleur adverse), confiance 0..1."""
     our_vis, others = visible_scores(game)
     our_est = estimate_our_vp(mem)
-    if our_vis is not None:
-        our = max(our_vis, our_est)
-        conf = 0.7 if others else 0.4
-    else:
-        our = our_est
-        conf = 0.35
-    best_other = max(others) if others else our_est + 20
+
+    if not scores_are_informative(our_vis, others):
+        # Pas de classement fiable : on ne se croit ni devant ni derrière.
+        return 0, 0.15
+
+    our = max(our_vis if our_vis is not None else 0, our_est)
+    conf = 0.65 if others else 0.35
+    best_other = max(others) if others else our_est
     return our - best_other, conf
 
 
 def piles_critical(mem: GameMemory, game: Game) -> bool:
+    del game
     init_p = mem.initial_provinces or 40
     init_c = mem.initial_colonies or 40
     if mem.has_colony and mem.colonies_left <= max(3, int(init_c * 0.12)):
         return True
     if mem.provinces_left <= max(3, int(init_p * 0.12)):
         return True
-    # 3 piles vides approx : trop coûteux à estimer ; ignore
     return False
 
 
 def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
-    """Cœur du timing : develop longtemps, green seulement si rentable."""
+    """Timing : DEVELOP long ; FINISH seulement avec preuves (piles / lead fiable)."""
     goldish = eco_power(mem)
     lead, conf = lead_estimate(mem, game)
     init_p = mem.initial_provinces or 40
     init_c = mem.initial_colonies or (40 if mem.has_colony else 1)
     prov_frac = mem.provinces_left / init_p if init_p else 1.0
     col_frac = mem.colonies_left / init_c if mem.has_colony and init_c else 1.0
+    critical = piles_critical(mem, game)
 
-    # Devant avec confiance → finir
-    if conf >= 0.5 and lead >= cfg.LEAD_FINISH and piles_critical(mem, game):
+    # Devant FIABLE + piles critiques → finir
+    if conf >= 0.55 and lead >= cfg.LEAD_FINISH and critical:
         return Phase.FINISH
-    if conf >= 0.55 and lead >= cfg.LEAD_FINISH + 10:
+    if conf >= 0.6 and lead >= cfg.LEAD_FINISH + 15 and goldish >= cfg.GOLD_MIN_FOR_GREEN:
         return Phase.FINISH
 
-    # Derrière : ne pas suicide-finish
-    if conf >= 0.45 and lead <= cfg.LEAD_STALL:
-        if piles_critical(mem, game) and goldish < cfg.GOLD_MIN_FOR_GREEN:
+    # Derrière fiable
+    if conf >= 0.5 and lead <= cfg.LEAD_STALL:
+        if critical and goldish < cfg.GOLD_MIN_FOR_GREEN:
             return Phase.STALL
-        if piles_critical(mem, game):
-            return Phase.FINISH  # tenter le comeback VP
-        return Phase.DEVELOP if goldish < cfg.GOLD_MIN_FOR_GREEN + 1 else Phase.CONVERT
+        if critical:
+            return Phase.FINISH
+        return Phase.DEVELOP if goldish < cfg.GOLD_MIN_FOR_GREEN + 2 else Phase.CONVERT
 
-    if plan == Plan.COLONY:
-        # Tops : green ~t50–60 ; on gate sur l'éco + piles, pas sur un n° de tour.
-        if goldish < cfg.GOLD_MIN_FOR_GREEN and col_frac > cfg.FRAC_COLONY_FORCE_GREEN:
+    if plan in (Plan.COLONY, Plan.HYBRID):
+        # Ne PAS passer CONVERT juste parce que les adversaires baissent col_frac
+        # (biais a33eb93). Force green seulement si pile vraiment basse.
+        force_green = col_frac <= cfg.FRAC_COLONY_FORCE_GREEN * 0.55  # ~0.22
+        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN + 1  # typ. 4 Or
+        if not eco_ready and not force_green and not critical:
             return Phase.DEVELOP
-        if col_frac <= cfg.FRAC_COLONY_FORCE_GREEN or goldish >= cfg.GOLD_MIN_FOR_GREEN + 1:
-            if col_frac <= 0.25 or lead >= 0:
-                return Phase.FINISH if goldish >= cfg.GOLD_MIN_FOR_GREEN else Phase.CONVERT
+        if critical or (force_green and eco_ready):
+            return Phase.FINISH if eco_ready or critical else Phase.CONVERT
+        if eco_ready:
             return Phase.CONVERT
         return Phase.DEVELOP
 
     if plan == Plan.GARDENS:
         g = bought(mem, CardName.GARDENS)
         deck = approx_deck_size(mem)
-        if goldish < 2 and g < 3:
+        # Plus strict qu'a33eb93 (qui CONVERT dès 2 Or)
+        if goldish < 3 and g < 4:
             return Phase.DEVELOP
-        if g >= 4 and deck >= 40:
-            return Phase.CONVERT if prov_frac > 0.25 else Phase.FINISH
-        if goldish >= 2:
+        if g >= 5 and deck >= 45:
+            return Phase.CONVERT if prov_frac > 0.22 else Phase.FINISH
+        if goldish >= 3 and g >= 2:
             return Phase.CONVERT
         return Phase.DEVELOP
 
-    # BM / Provinces
-    if goldish < cfg.GOLD_MIN_BM_GREEN and prov_frac > cfg.FRAC_PROVINCE_FORCE_GREEN:
+    # BM
+    if goldish < cfg.GOLD_MIN_BM_GREEN + 1 and prov_frac > cfg.FRAC_PROVINCE_FORCE_GREEN:
         return Phase.DEVELOP
-    if prov_frac <= cfg.FRAC_PROVINCE_FORCE_GREEN or goldish >= cfg.GOLD_MIN_BM_GREEN:
-        return Phase.CONVERT if prov_frac > 0.2 else Phase.FINISH
+    if critical or prov_frac <= cfg.FRAC_PROVINCE_FORCE_GREEN * 0.7:
+        return Phase.FINISH if goldish >= cfg.GOLD_MIN_BM_GREEN else Phase.CONVERT
+    if goldish >= cfg.GOLD_MIN_BM_GREEN + 1:
+        return Phase.CONVERT
     return Phase.DEVELOP
 
 
 def allow_province(mem: GameMemory, game: Game, plan: Plan, phase: Phase) -> bool:
-    if phase in (Phase.CONVERT, Phase.FINISH):
+    del plan
+    if phase == Phase.FINISH:
         return True
+    if phase == Phase.CONVERT:
+        # CONVERT : Province OK si éco solide OU piles basses
+        return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN or piles_critical(mem, game)
     if phase == Phase.STALL:
-        # Derrière : Province seulement si ça peut combler un gros trou et éco OK
-        return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN + 1
-    # DEVELOP : jamais de Province sauf pile critique
+        return eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN + 2
     return piles_critical(mem, game)
 
 
 def allow_duchy(mem: GameMemory, phase: Phase) -> bool:
-    return phase in (Phase.CONVERT, Phase.FINISH) or mem.provinces_left <= max(
-        3, int((mem.initial_provinces or 40) * 0.22)
-    )
+    if phase == Phase.FINISH:
+        return True
+    if phase == Phase.CONVERT:
+        return mem.provinces_left <= max(4, int((mem.initial_provinces or 40) * 0.28))
+    return mem.provinces_left <= max(3, int((mem.initial_provinces or 40) * 0.18))
 
 
 def allow_estate(mem: GameMemory, plan: Plan, phase: Phase) -> bool:
-    if plan == Plan.GARDENS and bought(mem, CardName.GARDENS) >= 4:
-        return phase != Phase.DEVELOP or approx_deck_size(mem) >= 35
+    gardens_ok = plan in (Plan.GARDENS, Plan.HYBRID) and bought(mem, CardName.GARDENS) >= 5
+    if gardens_ok and phase in (Phase.CONVERT, Phase.FINISH):
+        return approx_deck_size(mem) >= 40
     if phase == Phase.FINISH:
-        return mem.provinces_left <= max(2, int((mem.initial_provinces or 40) * 0.12))
+        return mem.provinces_left <= max(2, int((mem.initial_provinces or 40) * 0.10))
     return False
+
+
+def gardens_expected_vp(mem: GameMemory, extra_cards: int = 0) -> int:
+    """Valeur Jardins = n_gardens × floor(deck/10)."""
+    deck = approx_deck_size(mem) + extra_cards
+    return bought(mem, CardName.GARDENS) * (deck // 10)

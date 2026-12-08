@@ -5,7 +5,56 @@ from __future__ import annotations
 from dopynion.data_model import CardName
 
 from engine.evaluate import gain_score, keep_value
-from engine.state import GameMemory, bought
+from engine.state import GameMemory, approx_deck_size, bought
+
+
+def _copper_count(hand: list[CardName]) -> int:
+    return sum(1 for c in hand if c == CardName.COPPER)
+
+
+def trash_value(card: CardName, hand: list[CardName], mem: GameMemory) -> float:
+    """
+    Score de destruction Chapelle : plus bas = à détruire en priorité.
+    Ne détruit pas tous les Cuivres : en garde pour les seuils $3/$6.
+    """
+    gardens = bought(mem, CardName.GARDENS) > 0
+    coppers = _copper_count(hand)
+    # Estimer cuivres deck : départ 6 + cursedgold ; on approx via taille
+    # Politique : garder au moins 2–3 cuivres en main si peu d'Or encore.
+    keep_coppers = 3 if bought(mem, CardName.GOLD) < 2 else 1
+
+    if card == CardName.CURSE:
+        # Jardins : curse = -1 + éventuel seuil /10
+        if gardens:
+            deck = approx_deck_size(mem)
+            # Si on est à 9,19,29… détruire curse peut perdre un palier ; sinon OK
+            if deck % 10 == 9:
+                return 5.0  # moins urgent
+        return 0.0
+    if card == CardName.ESTATE:
+        if gardens:
+            return 80.0  # ne pas trash Domaine en Jardins
+        return 1.0
+    if card == CardName.COPPER:
+        if coppers <= keep_coppers:
+            return 40.0  # conserver pour pouvoir encore acheter
+        return 2.0
+    if card == CardName.CURSEDGOLD:
+        # Utile early ($3) ; trash si déjà 2+ Or et curses gênantes
+        if bought(mem, CardName.GOLD) >= 2 and bought(mem, CardName.CHAPEL) >= 1:
+            return 3.5
+        return 55.0
+    if card == CardName.SILVER:
+        return 70.0
+    if card in (CardName.DUCHY, CardName.GARDENS):
+        return 90.0
+    if card == CardName.GOLD:
+        return 95.0
+    if card in (CardName.PROVINCE, CardName.COLONY, CardName.PLATINUM):
+        return 200.0
+    if card in (CardName.CHANCELLOR, CardName.CELLAR):
+        return 4.0
+    return 50.0 + keep_value(card)
 
 
 def confirm_discard(card: CardName, hand: list[CardName]) -> bool:
@@ -14,16 +63,7 @@ def confirm_discard(card: CardName, hand: list[CardName]) -> bool:
 
 
 def confirm_trash(card: CardName, hand: list[CardName], mem: GameMemory) -> bool:
-    del hand
-    if card == CardName.CURSE:
-        return True
-    if card == CardName.COPPER:
-        return True
-    if card == CardName.ESTATE:
-        if bought(mem, CardName.GARDENS) > 0:
-            return False
-        return mem.provinces_left > max(3, int((mem.initial_provinces or 40) * 0.18))
-    return card in (CardName.CHANCELLOR, CardName.CELLAR)
+    return trash_value(card, hand, mem) < 35.0
 
 
 def choose_discard(hand: list[CardName]) -> CardName:
@@ -35,26 +75,7 @@ def choose_discard(hand: list[CardName]) -> CardName:
 def choose_trash(hand: list[CardName], mem: GameMemory) -> CardName:
     if not hand:
         raise ValueError("empty hand")
-
-    def rank(card: CardName) -> tuple:
-        if card == CardName.CURSE:
-            return (0, 0)
-        if card == CardName.ESTATE:
-            # Moins prioritaire si Jardins.
-            return (1 if bought(mem, CardName.GARDENS) == 0 else 6, 0)
-        if card == CardName.COPPER:
-            return (2, 0)
-        if card == CardName.SILVER:
-            return (4, 0)
-        if card in (CardName.DUCHY, CardName.GARDENS):
-            return (5, 0)
-        if card == CardName.GOLD:
-            return (8, 0)
-        if card in (CardName.PROVINCE, CardName.COLONY, CardName.PLATINUM):
-            return (100, 0)
-        return (50, keep_value(card))
-
-    return min(hand, key=rank)
+    return min(hand, key=lambda c: trash_value(c, hand, mem))
 
 
 def confirm_discard_deck() -> bool:
@@ -79,7 +100,6 @@ def skip_reception(card: CardName, hand: list[CardName]) -> bool:
         return True
     if cls.is_treasure:
         return False
-    # Skip action si on a déjà une action en main (éviter collision).
     if any((other := card_cls(name)) is not None and other.is_action for name in hand):
         return True
     return card in (CardName.CHANCELLOR, CardName.CELLAR)

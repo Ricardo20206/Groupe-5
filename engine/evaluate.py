@@ -87,7 +87,9 @@ def buy_score(
         phase = "mid"
 
     score = 0.0
-    gardens_plan = plan == "gardens" or (plan is None and mem.gardens_board)
+    gardens_plan = plan in ("gardens", "hybrid") or (
+        plan is None and mem.gardens_board
+    )
 
     # Victoire — pénalité forte si green trop tôt (diagnostic Einstein).
     if card == CardName.COLONY:

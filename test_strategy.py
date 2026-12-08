@@ -118,11 +118,12 @@ def main() -> None:
     check("$6 gold", choose_buy(make_game({}), 6, mem), CardName.GOLD)
     # Green retardé : $8 sans éco → Or, pas Province
     check("$8 or sans eco (pas province tot)", choose_buy(make_game({}), 8, mem), CardName.GOLD)
-    mem.bought[CardName.GOLD] = 3
-    mem.provinces_left = 10  # force convert/finish côté piles
+    mem.bought[CardName.GOLD] = 4
+    mem.initial_provinces = 40
+    mem.provinces_left = 4  # piles critiques (~10%)
     check(
-        "$8 province quand eco + piles basses",
-        choose_buy(make_game({}, provinces=10), 8, mem),
+        "$8 province quand eco + piles critiques",
+        choose_buy(make_game({}, provinces=4), 8, mem),
         CardName.PROVINCE,
     )
     mem.bought.clear()
@@ -181,12 +182,13 @@ def main() -> None:
         CardName.HIRELING,
     )
 
-    # Greening : 40 initial → duchy_at ≈ 12 (32%)
+    # Duché seulement piles vraiment basses (allow_duchy plus strict)
     prep(mem, provinces=40)
-    mem.provinces_left = 12
+    mem.provinces_left = 5
+    mem.initial_provinces = 40
     check(
-        "$5 duchy quand pile basse",
-        choose_buy(make_game({}, provinces=12, stock=attack_stock()), 5, mem),
+        "$5 duchy quand pile critique",
+        choose_buy(make_game({}, provinces=5, stock=attack_stock()), 5, mem),
         CardName.DUCHY,
     )
     mem.provinces_left = 30
@@ -249,7 +251,12 @@ def main() -> None:
     check("discard curse", choose_discard(hand), CardName.CURSE)
     check("confirm discard curse", confirm_discard(CardName.CURSE, hand), True)
     check("trash curse", choose_trash([CardName.SILVER, CardName.CURSE], mem), CardName.CURSE)
-    check("confirm trash copper late", confirm_trash(CardName.COPPER, hand, mem), True)
+    hand_cu = [CardName.COPPER, CardName.COPPER, CardName.COPPER, CardName.COPPER]
+    check(
+        "confirm trash copper si surplus",
+        confirm_trash(CardName.COPPER, hand_cu, mem),
+        True,
+    )
     mem.bought[CardName.WITCH] = 0
     check(
         "gain prefers witch",

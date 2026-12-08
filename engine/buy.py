@@ -67,9 +67,30 @@ def choose_buy(
     phase = decide_phase(mem, game, plan)
     power = eco_power(mem)
 
+    def _return(card: CardName | None) -> CardName | None:
+        try:
+            from engine.logging_decisions import log_decision
+
+            log_decision(
+                {
+                    "money": money,
+                    "plan": plan.value,
+                    "phase": phase.value,
+                    "eco_power": power,
+                    "buy": None if card is None else card.value,
+                    "gold": bought(mem, CardName.GOLD),
+                    "colony": bought(mem, CardName.COLONY),
+                    "province": bought(mem, CardName.PROVINCE),
+                    "gardens": bought(mem, CardName.GARDENS),
+                }
+            )
+        except Exception:
+            pass
+        return card
+
     # --- Toujours : Colonie / Platine si accessibles ----------------
     if money >= 11 and can_buy(game, CardName.COLONY):
-        return CardName.COLONY
+        return _return(CardName.COLONY)
 
     colony_race = mem.has_colony and colonies_left > max(
         2, int((mem.initial_colonies or 40) * 0.05)
@@ -78,12 +99,12 @@ def choose_buy(
     if money >= 9 and can_buy(game, CardName.PLATINUM) and (
         colony_race or bought(mem, CardName.GOLD) >= 2 or phase != Phase.DEVELOP
     ):
-        return CardName.PLATINUM
+        return _return(CardName.PLATINUM)
 
     # --- Province : seulement si phase le permet -------------------
     if money >= 8 and can_buy(game, CardName.PROVINCE):
         if allow_province(mem, game, plan, phase):
-            # En course Colonie DEVELOP/CONVERT tôt : préférer encore Or
+            # En course Colonie : préférer encore Or si éco pas prête
             if (
                 colony_race
                 and phase == Phase.CONVERT
@@ -93,12 +114,12 @@ def choose_buy(
             ):
                 pass  # tombe vers Or
             else:
-                return CardName.PROVINCE
+                return _return(CardName.PROVINCE)
 
     # --- $6+ : Or prioritaire sur Hireling jusqu'à seuil éco --------
     if money >= 6:
         want_more_gold = power < cfg.GOLD_MIN_FOR_GREEN + (
-            1 if plan == Plan.COLONY else 0
+            1 if plan in (Plan.COLONY, Plan.HYBRID) else 0
         )
         can_hire = (
             provinces_left > stop_at
@@ -110,21 +131,19 @@ def choose_buy(
                 or bought(mem, CardName.PLATINUM) >= 1
             )
         )
-        # Hireling tôt utile, mais pas au détriment du 3e/4e Or en plan Colonie.
         if can_hire and bought(mem, CardName.HIRELING) < 2 and not want_more_gold:
-            return CardName.HIRELING
+            return _return(CardName.HIRELING)
         if can_hire and bought(mem, CardName.HIRELING) == 0 and bought(mem, CardName.GOLD) >= 1:
-            # 1 Hireling après 1 Or OK (tops ~t10–18)
-            if plan != Plan.COLONY or bought(mem, CardName.GOLD) >= 2:
-                return CardName.HIRELING
+            if plan not in (Plan.COLONY, Plan.HYBRID) or bought(mem, CardName.GOLD) >= 2:
+                return _return(CardName.HIRELING)
         if can_buy(game, CardName.GOLD):
-            return CardName.GOLD
+            return _return(CardName.GOLD)
         if can_hire:
-            return CardName.HIRELING
+            return _return(CardName.HIRELING)
 
-    # --- Duché / Domaine selon phase --------------------------------
+    # --- Duché selon phase --------------------------------
     if money >= 5 and allow_duchy(mem, phase) and can_buy(game, CardName.DUCHY):
-        return CardName.DUCHY
+        return _return(CardName.DUCHY)
     if (
         money >= 5
         and mem.has_colony
@@ -132,7 +151,7 @@ def choose_buy(
         <= max(3, int((mem.initial_colonies or 40) * cfg.FRAC_COLONY_GREEN))
         and can_buy(game, CardName.DUCHY)
     ):
-        return CardName.DUCHY
+        return _return(CardName.DUCHY)
 
     allow_actions = provinces_left > stop_at and not action_overload(mem)
     if phase == Phase.FINISH:
@@ -146,7 +165,7 @@ def choose_buy(
         and under_cap(mem, CardName.WITCH)
         and can_buy(game, CardName.WITCH)
     ):
-        return CardName.WITCH
+        return _return(CardName.WITCH)
 
     # Harvest : après Witch, deck déjà un peu diversifié
     if (
@@ -159,48 +178,56 @@ def choose_buy(
         # Moins prioritaire que Lab si dispo — via score plus bas
         pass
 
-    # Jardins : plan gardens + phase convert/finish (ou mid si éco OK)
+    # Jardins : plans gardens/hybrid, pas dès 2 Or (audit)
     if (
         money >= 4
-        and plan == Plan.GARDENS
+        and plan in (Plan.GARDENS, Plan.HYBRID)
         and under_cap(mem, CardName.GARDENS)
         and can_buy(game, CardName.GARDENS)
         and (
             phase in (Phase.CONVERT, Phase.FINISH)
-            or power >= 2
-            or bought(mem, CardName.SILVER) >= 3
-            or bought(mem, CardName.MAGPIE) >= 2
+            or (
+                power >= 3
+                and (
+                    bought(mem, CardName.SILVER) >= 3
+                    or bought(mem, CardName.MAGPIE) >= 2
+                    or bought(mem, CardName.PORT) >= 1
+                )
+            )
         )
     ):
-        return CardName.GARDENS
+        return _return(CardName.GARDENS)
 
-    # Magpie hard $4 (Bowser ~t7) — rotation + éventuelle multiplication
+    # Magpie $4 : utile, mais pas au détriment de l'Or early (hits11_loss).
+    # Cap soft : max 2 tant que power < GOLD_MIN ; gardens/hybrid jusqu'à cap.
+    magpie_cap_soft = 4 if plan in (Plan.GARDENS, Plan.HYBRID) else 2
+    if power < cfg.GOLD_MIN_FOR_GREEN:
+        magpie_cap_soft = min(magpie_cap_soft, 2)
     if (
         allow_actions
         and money >= 4
         and under_cap(mem, CardName.MAGPIE)
         and can_buy(game, CardName.MAGPIE)
-        and (
-            plan == Plan.GARDENS
-            or bought(mem, CardName.MAGPIE) < 2
-            or phase == Phase.DEVELOP
-        )
+        and bought(mem, CardName.MAGPIE) < magpie_cap_soft
+        and not (money >= 6 and can_buy(game, CardName.GOLD) and power < cfg.GOLD_MIN_FOR_GREEN)
     ):
-        return CardName.MAGPIE
+        # À $4 exact : Magpie OK ; à $5+ préférer Witch déjà géré plus haut
+        if money == 4 or plan in (Plan.GARDENS, Plan.HYBRID):
+            return _return(CardName.MAGPIE)
 
-    # Port hard $4 si besoin d'actions / plan gardens (1 achat = 2 Ports)
+    # Port $4 : gardens/hybrid ou besoin village ; 1 achat = 2 Ports
     if (
         allow_actions
         and money >= 4
         and under_cap(mem, CardName.PORT)
         and can_buy(game, CardName.PORT)
         and (
-            plan == Plan.GARDENS
+            plan in (Plan.GARDENS, Plan.HYBRID)
             or need_village(mem)
             or bought(mem, CardName.WITCH) + bought(mem, CardName.MILITIA) >= 1
         )
     ):
-        return CardName.PORT
+        return _return(CardName.PORT)
 
     # Militia hard $4 attaque
     if (
@@ -211,11 +238,11 @@ def choose_buy(
         and can_buy(game, CardName.MILITIA)
         and bought(mem, CardName.MILITIA) < 1
     ):
-        return CardName.MILITIA
+        return _return(CardName.MILITIA)
 
-    # Chapelle $2 / ouverture $3
+    # Chapelle $2 / ouverture $3 (attaque, jardins, ou board trash utile)
     if money == 2 and under_cap(mem, CardName.CHAPEL) and can_buy(game, CardName.CHAPEL):
-        return CardName.CHAPEL
+        return _return(CardName.CHAPEL)
     if (
         money == 3
         and under_cap(mem, CardName.CHAPEL)
@@ -223,9 +250,12 @@ def choose_buy(
         and bought(mem, CardName.SILVER) == 0
         and bought(mem, CardName.GOLD) == 0
         and bought(mem, CardName.CHAPEL) == 0
-        and (mem.attack_board or plan == Plan.GARDENS)
+        and (
+            mem.attack_board
+            or plan in (Plan.GARDENS, Plan.HYBRID, Plan.COLONY)
+        )
     ):
-        return CardName.CHAPEL
+        return _return(CardName.CHAPEL)
 
     # Splash actions via score
     if allow_actions and money >= 3:
@@ -260,7 +290,7 @@ def choose_buy(
         }
         if not mem.attack_board:
             cands = [c for c in cands if c in quiet_ok]
-            if plan != Plan.GARDENS:
+            if plan not in (Plan.GARDENS, Plan.HYBRID):
                 cands = [
                     c
                     for c in cands
@@ -279,7 +309,7 @@ def choose_buy(
                 )
             ]
 
-        if not need_village(mem) and plan != Plan.GARDENS:
+        if not need_village(mem) and plan not in (Plan.GARDENS, Plan.HYBRID):
             cands = [
                 c
                 for c in cands
@@ -296,13 +326,13 @@ def choose_buy(
             if buy_score(best, mem, money, plan=plan.value) >= buy_score(
                 CardName.SILVER, mem, money, plan=plan.value
             ) + 1:
-                return best
+                return _return(best)
 
     if money >= 3 and can_buy(game, CardName.SILVER):
-        return CardName.SILVER
+        return _return(CardName.SILVER)
 
     # Domaines : presque jamais hors plan Jardins / finish
     if money >= 2 and can_buy(game, CardName.ESTATE) and allow_estate(mem, plan, phase):
-        return CardName.ESTATE
+        return _return(CardName.ESTATE)
 
-    return None
+    return _return(None)
