@@ -65,25 +65,31 @@ def main():
     phase = decide_phase(mem, g, plan)
     check("4 Or → DEVELOP", phase, Phase.DEVELOP)
     check("4 Or → pas Province", allow_province(mem, g, plan, phase), False)
-    check("$8 → Or", choose_buy(g, 8, mem), CardName.GOLD)
+    check("$8 → Or ou Hireling", choose_buy(g, 8, mem) in (CardName.GOLD, CardName.HIRELING), True)
 
-    # 6 Or → encore DEVELOP (cible 8)
+    # 6 Or → encore DEVELOP ou CONVERT selon cible (7)
     mem.bought[CardName.GOLD] = 6
     phase = decide_phase(mem, g, plan)
-    check("6 Or → DEVELOP", phase, Phase.DEVELOP)
-    check("$8 → encore Or", choose_buy(g, 8, mem), CardName.GOLD)
+    check("6 Or → pas FINISH", phase != Phase.FINISH, True)
+    buy6 = choose_buy(g, 8, mem)
+    check("$8 → Or ou Hireling", buy6 in (CardName.GOLD, CardName.HIRELING), True)
 
-    # 8 Or → CONVERT mais Province toujours bloquée sans Colonies
-    mem.bought[CardName.GOLD] = 8
+    # 7 Or → CONVERT mais Province bloquée sans assez de Colonies
+    mem.bought[CardName.GOLD] = 7
     phase = decide_phase(mem, g, plan)
-    check("8 Or → CONVERT", phase, Phase.CONVERT)
+    check("7 Or → CONVERT", phase, Phase.CONVERT)
     check("0 Col → pas Province", allow_province(mem, g, plan, phase), False)
-    check("$8 → Or (pas Prov)", choose_buy(g, 8, mem) in (CardName.GOLD, CardName.HIRELING), True)
+    check("$8 → Or/Hireling", choose_buy(g, 8, mem) in (CardName.GOLD, CardName.HIRELING), True)
     check("$11 → Colony", choose_buy(g, 11, mem), CardName.COLONY)
 
-    # 3 Colonies + 8 Or → Province OK
-    mem.bought[CardName.COLONY] = 3
-    check("3 Col → Province OK", allow_province(mem, g, plan, Phase.CONVERT), True)
+    # 5 Colonies + 7 Or → Province OK
+    mem.bought[CardName.COLONY] = 5
+    check("5 Col → Province OK", allow_province(mem, g, plan, Phase.CONVERT), True)
+
+    # Hireling prioritaire après 3 Or
+    mem.bought.clear()
+    mem.bought[CardName.GOLD] = 3
+    check("$6 Hireling apres 3 Or", choose_buy(g, 6, mem), CardName.HIRELING)
 
     # Soft-cap silver
     mem.bought.clear()

@@ -120,50 +120,67 @@ def choose_buy(
             # Même autorisé : préférer Platine / Or si densité $11 pas là
             if colony_race and money >= 9 and can_buy(game, CardName.PLATINUM):
                 return _return(CardName.PLATINUM)
-            if (
+            if colony_race and cols_owned < cfg.COLONY_BEFORE_PROVINCE:
+                pass  # encore Or / attendre $11 — pas de Province
+            elif (
                 colony_race
                 and can_buy(game, CardName.GOLD)
-                and (
-                    power < cfg.GOLD_TARGET_COLONY
-                    or cols_owned < cfg.COLONY_BEFORE_PROVINCE
-                )
+                and power < cfg.GOLD_TARGET_COLONY
+                and phase != Phase.FINISH
             ):
-                pass  # Or plutôt que Province
+                pass
             else:
                 return _return(CardName.PROVINCE)
 
-    # --- $6+ : densifier Or + Hireling (tops : 2–3 Hireling, ~8 Or) --------
+    # --- $6+ : Or de base puis Hireling (assemble $11) — pas 12 Or morts ---
+    # Preuve 2026-12-09 : tops ~8.6 Or / 9.3 Col ; G5 ~11.5 Or / 5.6 Col.
+    # Toulousain gagnant : ~4.1 Hireling. Mario : Adventurer pour sortir les Or.
     if money >= 6:
         colony_focus = plan in (Plan.COLONY, Plan.HYBRID) or colony_race
-        want_more_gold = power < (
-            cfg.GOLD_TARGET_COLONY if colony_focus else cfg.GOLD_MIN_FOR_GREEN
-        )
+        gold_have = bought(mem, CardName.GOLD)
+        hire_have = bought(mem, CardName.HIRELING)
         can_hire = (
             provinces_left > stop_at
             and under_cap(mem, CardName.HIRELING)
             and can_buy(game, CardName.HIRELING)
             and (
-                bought(mem, CardName.GOLD) >= 1
+                gold_have >= 1
                 or bought(mem, CardName.SILVER) >= 2
                 or bought(mem, CardName.PLATINUM) >= 1
             )
         )
-        hire_have = bought(mem, CardName.HIRELING)
-        # Or d'abord tant que densité $11 insuffisante
-        if want_more_gold and can_buy(game, CardName.GOLD):
+        # 1) Atteindre GOLD_BEFORE_HIRELING Or
+        if gold_have < cfg.GOLD_BEFORE_HIRELING and can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
-        # Hireling 1 dès 2 Or ; 2–3 une fois Or dense (Empire/Mario)
-        if can_hire and hire_have < 1 and bought(mem, CardName.GOLD) >= 2 and colony_focus:
-            return _return(CardName.HIRELING)
-        if can_hire and hire_have < 2 and not want_more_gold:
+        # 2) Empiler Hireling (jusqu'à 4–5) — prioritaire sur Or #4–7
+        if can_hire and hire_have < 2:
             return _return(CardName.HIRELING)
         if (
             can_hire
-            and hire_have < 3
-            and not want_more_gold
-            and colony_focus
-            and power >= cfg.GOLD_TARGET_COLONY
+            and hire_have < 4
+            and gold_have >= cfg.GOLD_BEFORE_HIRELING
+            and (colony_focus or plan == Plan.BM)
         ):
+            return _return(CardName.HIRELING)
+        # 3) Adventurer : sort 2 trésors (Mario) si Hireling déjà 2+ ou absent
+        if (
+            provinces_left > stop_at
+            and under_cap(mem, CardName.ADVENTURER)
+            and can_buy(game, CardName.ADVENTURER)
+            and gold_have >= 2
+            and plan in (Plan.COLONY, Plan.HYBRID, Plan.BM)
+            and bought(mem, CardName.ADVENTURER) < 2
+            and (hire_have >= 2 or not can_buy(game, CardName.HIRELING))
+        ):
+            return _return(CardName.ADVENTURER)
+        # 4) Compléter Or jusqu'à cible
+        want_more_gold = power < (
+            cfg.GOLD_TARGET_COLONY if colony_focus else cfg.GOLD_MIN_FOR_GREEN
+        )
+        if want_more_gold and can_buy(game, CardName.GOLD):
+            return _return(CardName.GOLD)
+        # 5) 5e Hireling si encore utile
+        if can_hire and hire_have < 5 and colony_focus:
             return _return(CardName.HIRELING)
         if can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
@@ -197,6 +214,22 @@ def choose_buy(
         and can_buy(game, CardName.WITCH)
     ):
         return _return(CardName.WITCH)
+
+    # Artificer $5 : +1 carte/+1 action/+$1 + gain (Toulousain très joué)
+    if (
+        allow_actions
+        and money >= 5
+        and money < 6
+        and under_cap(mem, CardName.ARTIFICER)
+        and can_buy(game, CardName.ARTIFICER)
+        and bought(mem, CardName.ARTIFICER) < (3 if plan in (Plan.GARDENS, Plan.HYBRID) else 2)
+        and (
+            plan in (Plan.GARDENS, Plan.HYBRID)
+            or bought(mem, CardName.GOLD) >= 1
+            or bought(mem, CardName.HIRELING) >= 1
+        )
+    ):
+        return _return(CardName.ARTIFICER)
 
     # Village d'attaque (FarmingVillage / Village) si Witch déjà là — tops Toulousain
     if (

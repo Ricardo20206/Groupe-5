@@ -121,7 +121,8 @@ def select_plan(mem: GameMemory, game: Game) -> Plan:
     Ne basculer Jardins/Hybride que si moteur d'acquisition réel (WS/WC/Fest/Market).
     """
     engine = gardens_engine_strength(game)
-    strong_gain = engine >= 3  # ex. Workshop, ou Festival+Market, ou WC+Fest…
+    # Woodcutter seul (=2) suffit : sinon plan COLONY ignore 48 Jardins (défaite KOOPA).
+    strong_gain = engine >= 2
     soft_only = engine > 0 and not strong_gain  # Magpie/Port seuls
 
     if mem.has_colony and mem.gardens_board and strong_gain:
@@ -343,17 +344,27 @@ def allow_province(mem: GameMemory, game: Game, plan: Plan, phase: Phase) -> boo
 
 
 def allow_duchy(mem: GameMemory, phase: Phase) -> bool:
+    # Tops flood Duchés en fin longue (Mario ~15–35) ; G5 en avait ~1–2.
     if phase == Phase.FINISH:
         return True
+    cols = bought(mem, CardName.COLONY)
     if phase == Phase.CONVERT:
+        if cols >= cfg.COLONY_BEFORE_PROVINCE:
+            return True
         return mem.provinces_left <= max(4, int((mem.initial_provinces or 40) * 0.28))
     return mem.provinces_left <= max(3, int((mem.initial_provinces or 40) * 0.18))
 
 
 def allow_estate(mem: GameMemory, plan: Plan, phase: Phase) -> bool:
-    gardens_ok = plan in (Plan.GARDENS, Plan.HYBRID) and bought(mem, CardName.GARDENS) >= 5
+    gardens_ok = plan in (Plan.GARDENS, Plan.HYBRID) and bought(mem, CardName.GARDENS) >= 3
     if gardens_ok and phase in (Phase.CONVERT, Phase.FINISH):
-        return approx_deck_size(mem) >= 40
+        return approx_deck_size(mem) >= 30
+    # Flood Estates comme les tops une fois Colonies en place
+    if (
+        phase in (Phase.CONVERT, Phase.FINISH)
+        and bought(mem, CardName.COLONY) >= cfg.COLONY_BEFORE_PROVINCE
+    ):
+        return True
     if phase == Phase.FINISH:
         return mem.provinces_left <= max(2, int((mem.initial_provinces or 40) * 0.10))
     return False

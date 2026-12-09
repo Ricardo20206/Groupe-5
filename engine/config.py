@@ -10,13 +10,13 @@ CAPS: dict[CardName, int] = {
     CardName.MILITIA: 1,
     CardName.BANDIT: 1,
     CardName.SMITHY: 1,
-    CardName.HIRELING: 3,  # tops Empire/Mario ~2–3 Hireling pour assembler $11
+    CardName.HIRELING: 5,  # audit 2026-12-09 : Toulousain ~4.1 Hireling / partie gagnée
     CardName.LABORATORY: 2,
     CardName.FESTIVAL: 2,
     CardName.LIBRARY: 2,
     CardName.COUNCILROOM: 1,
     CardName.MARKET: 4,  # multi-buy Jardins (audit Bowser : 3 Markets → 3 Jardins/tour)
-    CardName.ADVENTURER: 1,
+    CardName.ADVENTURER: 2,  # Mario : assemble trésors pour $11
     CardName.VILLAGE: 2,
     CardName.FARMINGVILLAGE: 2,  # tops Toulousain : Witch + FarmingVillage
     CardName.PORT: 2,  # chaque achat donne 2 Ports → jusqu'à 4
@@ -27,10 +27,10 @@ CAPS: dict[CardName, int] = {
     CardName.BUREAUCRAT: 1,
     CardName.WORKSHOP: 2,  # gain ≤$4 (Jardin) + achats
     CardName.FEAST: 1,
-    CardName.ARTIFICER: 2,
+    CardName.ARTIFICER: 3,  # Toulousain : moteur discard→gain très joué
     CardName.MARQUIS: 1,
     CardName.DISTANTSHORE: 2,
-    CardName.MAGNATE: 1,
+    CardName.MAGNATE: 2,
     CardName.POACHER: 1,
     CardName.MAGPIE: 5,  # multiplication Jardins / rotation
     CardName.HARVEST: 1,
@@ -55,10 +55,13 @@ FRAC_PROVINCE_OK_WITH_COLONY = 0.40
 # eco_power = Or + 2×Platine + (silver-2)//2
 GOLD_MIN_FOR_GREEN = 6
 GOLD_MIN_BM_GREEN = 5
-# Densité $11 avant Provinces mortes (Empire Remake ~8 Or / 11 Col).
-GOLD_TARGET_COLONY = 8
-# Ne pas acheter Province tant que Colonies < ce seuil (sauf piles critiques).
-COLONY_BEFORE_PROVINCE = 3
+# Densité Or : tops gagnent avec ~6–9 Or + beaucoup de Hireling, pas 12+ Or.
+GOLD_TARGET_COLONY = 7
+# Or « de base » avant de prioriser Hireling (audit : Hireling assemble mieux que le 5e Or).
+GOLD_BEFORE_HIRELING = 3
+# Ne pas acheter Province tant que Colonies < seuil (sauf piles critiques).
+# Audit : tops ~9–16 Col vs G5 ~5–6 — viser plus de Colonies avant Provinces.
+COLONY_BEFORE_PROVINCE = 5
 # Soft-cap Argent : au-delà, dilue sans aider $11 (G5 perdait avec 25–35 Silver).
 SILVER_SOFT_CAP = 6
 MAGPIE_BEFORE_GOLD = 1  # max Magpie tant que Or < GOLD_MIN_FOR_GREEN

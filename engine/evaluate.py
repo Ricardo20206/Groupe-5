@@ -224,7 +224,12 @@ def buy_score(
     if card == CardName.LIBRARY:
         score += 15
     if card == CardName.ADVENTURER:
-        score += 10
+        # Mario : sort 2 trésors → plus de tours à $11 que l'Or mort en deck
+        score += 16
+        if bought(mem, CardName.GOLD) >= 2:
+            score += 6
+        if bought(mem, CardName.ADVENTURER) >= 1:
+            score -= 4
     if card == CardName.WOODCUTTER:
         score += 14 if gardens_plan else (8 if mem.gardens_board or phase == "late" else 3)
     if card == CardName.COUNCILROOM:
@@ -258,9 +263,16 @@ def buy_score(
     if card == CardName.MARQUIS:
         score += 13
     if card == CardName.ARTIFICER:
-        score += 12
+        # Toulousain : cantrip +$1 + gain au coût = cartes défaussées
+        score += 16
+        if gardens_plan:
+            score += 8
+        if bought(mem, CardName.ARTIFICER) >= 2:
+            score -= 5
     if card == CardName.MAGNATE:
-        score += 13
+        score += 15
+        if bought(mem, CardName.GOLD) >= 2:
+            score += 6
     if card == CardName.POACHER:
         score += 10 if phase != "late" else 4
     if card == CardName.BANDIT:

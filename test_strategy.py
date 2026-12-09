@@ -176,8 +176,8 @@ def main() -> None:
 
     mem.bought[CardName.GOLD] = 2
     mem.attack_board = True
-    # Cadence tops : Or jusqu'à GOLD_TARGET (8) ; Hireling ensuite
-    mem.bought[CardName.GOLD] = 8
+    # Cadence tops : 3 Or puis Hireling (assemble $11)
+    mem.bought[CardName.GOLD] = 3
     check(
         "$6 hireling apres or dense",
         choose_buy(make_game({}, stock=attack_stock()), 6, mem),
