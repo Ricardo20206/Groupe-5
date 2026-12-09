@@ -1,4 +1,9 @@
-"""Journalisation locale des décisions (n'altère pas les réponses API)."""
+"""Journalisation locale des décisions — DÉSACTIVÉE par défaut.
+
+Sur Alwaysdata, écrire un JSONL à chaque BUY consomme I/O/disque et peut
+ralentir les réponses. Activer seulement en debug local :
+  EINSTEIN_DECISION_LOG=1
+"""
 
 from __future__ import annotations
 
@@ -9,11 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 _lock = threading.Lock()
-_LOG_PATH = Path(os.environ.get("EINSTEIN_DECISION_LOG", "games_bench/decisions.jsonl"))
+_LOG_PATH = Path(os.environ.get("EINSTEIN_DECISION_LOG_PATH", "games_bench/decisions.jsonl"))
 
 
 def log_decision(payload: dict) -> None:
-    if os.environ.get("EINSTEIN_DECISION_LOG_DISABLE", "").lower() in ("1", "true"):
+    # Opt-in uniquement (évite I/O en production)
+    if os.environ.get("EINSTEIN_DECISION_LOG", "").lower() not in ("1", "true", "yes"):
         return
     try:
         _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)

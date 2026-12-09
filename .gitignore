@@ -10,3 +10,12 @@ games_bench/
 *.egg-info/
 .env
 elo_history.jsonl
+# Artefacts d'audit / dumps (pas runtime)
+_tops/
+_last_game.html
+defeat_audit.json
+analysis_report.json
+tools/strong_vs_g5_summary.json
+tools/_*.py
+AUDIT_*.md
+RAPPORT_*.md
