@@ -9,8 +9,8 @@ from dopynion.data_model import CardName, Cards, Game, Player
 
 from engine.config import CAPS
 
-# Einstein (test) : "groupe 5 test" — Ricardo (officiel) doit garder PLAYER_NAME=Groupe 5
-PLAYER_NAME = __import__("os").environ.get("PLAYER_NAME", "groupe 5 test")
+# Officiel Ricardo : "Groupe 5". Einstein (test) : PLAYER_NAME=groupe 5 test sur Alwaysdata.
+PLAYER_NAME = __import__("os").environ.get("PLAYER_NAME", "Groupe 5")
 
 
 @dataclass

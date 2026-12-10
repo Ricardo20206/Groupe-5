@@ -273,7 +273,7 @@ def run_game(
     strat.init_game(game_id)
 
     game = Game()
-    us = Player("groupe 5 test")
+    us = Player(strat.PLAYER_NAME)
     us.hooks = StrategyHooks(game_id)
     game.add_player(us)
 
@@ -302,8 +302,8 @@ def run_game(
 
     strat.end_game_state(game_id)
     scores = {p.name: p.score()["score"] for p in game.players}
-    our = scores["groupe 5 test"]
-    best_other = max(s for n, s in scores.items() if n != "groupe 5 test")
+    our = scores[strat.PLAYER_NAME]
+    best_other = max(s for n, s in scores.items() if n != strat.PLAYER_NAME)
     return {
         "scores": scores,
         "our": our,
@@ -347,7 +347,7 @@ def main() -> None:
         result = run_game(n_players=args.players, opponent=args.opponent)
         results.append(result)
         our_scores.append(result["our"])
-        others = [s for n, s in result["scores"].items() if n != "groupe 5 test"]
+        others = [s for n, s in result["scores"].items() if n != strat.PLAYER_NAME]
         opp_best_scores.append(max(others))
 
         if result["crash"]:

@@ -62,11 +62,10 @@ git log -1 --oneline
 
 Puis **Web > Sites > einstein.alwaysdata.net > Redémarrer**.
 
-Vérifier : `https://einstein.alwaysdata.net/name` → doit afficher **`groupe 5 test`**.
-
 Noms :
-- **Einstein (test)** : `groupe 5 test` (défaut code / `PLAYER_NAME`)
-- **Ricardo (officiel)** : `Groupe 5` — ne pas écraser ; sur Alwaysdata Ricardo : `PLAYER_NAME=Groupe 5`
+- **Ricardo (officiel)** : défaut code = **`Groupe 5`** → https://ricardo2026.alwaysdata.net/name
+- **Einstein (test)** : sur Alwaysdata Einstein, définir `PLAYER_NAME=groupe 5 test` puis redémarrer
+  → https://einstein.alwaysdata.net/name doit afficher **`groupe 5 test`**
 
 ## 6. GitHub
 
