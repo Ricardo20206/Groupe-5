@@ -101,32 +101,48 @@ def choose_buy(
         return card
 
     # =====================================================================
-    # PLAN GARDENS — flood Jardins + hybride Colonie/Platine (fix audit #1+#5)
+    # PLAN GARDENS — flood + hybride Alves (Colonie/Platine/Hireling TÔT)
+    # Audit 0/7 vs Alves : pur Jardins (0 Col) perd contre hybride Alves.
     # =====================================================================
     if plan == Plan.GARDENS:
         g_have = bought(mem, CardName.GARDENS)
         gold_have = bought(mem, CardName.GOLD)
+        plat_have = bought(mem, CardName.PLATINUM)
+        hire_have = bought(mem, CardName.HIRELING)
         g_left = stock_qty(game.stock, CardName.GARDENS)
         hybrid_ready = (
             g_have >= cfg.GARDENS_BEFORE_HYBRID
-            or g_left <= 4
-            or (phase == Phase.FINISH and g_have >= 5)
+            or g_left <= 6
+            or phase == Phase.FINISH
             or not can_buy(game, CardName.GARDENS)
         )
 
+        # $11 Colonie dès hybride — prioritaire sur tout
         if money >= 11 and can_buy(game, CardName.COLONY) and hybrid_ready:
             return _return(CardName.COLONY)
-        if (
-            money >= 9
-            and can_buy(game, CardName.PLATINUM)
-            and hybrid_ready
-            and (gold_have >= cfg.GARDENS_MAX_GOLD or g_have >= cfg.GARDENS_BEFORE_HYBRID)
+
+        # $9 Platine dès 4 Jardins / 2 Or — Alves ~6–8 Platine même en Jardins
+        if money >= 9 and can_buy(game, CardName.PLATINUM) and (
+            hybrid_ready
+            or gold_have >= cfg.GARDENS_MAX_GOLD
+            or plat_have < 2 and g_have >= 3
         ):
             return _return(CardName.PLATINUM)
 
         allow_g_actions = provinces_left > stop_at and not action_overload(mem)
         if phase == Phase.FINISH:
-            allow_g_actions = g_have < 16
+            allow_g_actions = g_have < 20
+
+        # Hireling $6 en hybride (Alves 4–6 Hireling sur boards Jardins)
+        if (
+            hybrid_ready
+            and money >= 6
+            and under_cap(mem, CardName.HIRELING)
+            and can_buy(game, CardName.HIRELING)
+            and hire_have < 5
+            and (gold_have >= 1 or plat_have >= 1 or bought(mem, CardName.SILVER) >= 3)
+        ):
+            return _return(CardName.HIRELING)
 
         if (
             allow_g_actions
@@ -151,6 +167,16 @@ def choose_buy(
         ):
             return _return(CardName.GOLD)
 
+        # DistantShore $5+ : splash VP (Alves)
+        if (
+            hybrid_ready
+            and money >= 5
+            and under_cap(mem, CardName.DISTANTSHORE)
+            and can_buy(game, CardName.DISTANTSHORE)
+            and bought(mem, CardName.DISTANTSHORE) < 2
+        ):
+            return _return(CardName.DISTANTSHORE)
+
         if (
             allow_g_actions
             and money >= 5
@@ -174,8 +200,11 @@ def choose_buy(
         ):
             return _return(CardName.FESTIVAL)
 
-        # Jardins agressifs : dès $4 + 1 Argent (même sans moteur — audit Remake 55 Jardins)
+        # Jardins : si hybride et $8+ libre, préférer attendre Colonie — sinon flood
         if money >= 4 and under_cap(mem, CardName.GARDENS) and can_buy(game, CardName.GARDENS):
+            # En hybride avec gros $ : ne pas filler Jardins à $8–10 (garder pour Platine)
+            if hybrid_ready and money >= 8 and can_buy(game, CardName.PLATINUM):
+                return _return(CardName.PLATINUM)
             if (
                 phase in (Phase.CONVERT, Phase.FINISH)
                 or bought(mem, CardName.ARTIFICER)
@@ -220,7 +249,7 @@ def choose_buy(
             return _return(CardName.COPPER)
         return _return(None)
 
-    # --- Colonie / Platine (plans Colonie / Hybride / BM) — fix #5 ---
+    # --- Colonie / Platine BM — Alves densifie Platine (~7) puis Colonies ---
     if money >= 11 and can_buy(game, CardName.COLONY):
         return _return(CardName.COLONY)
 
@@ -228,14 +257,17 @@ def choose_buy(
         2, int((mem.initial_colonies or 40) * 0.05)
     )
 
-    if money >= 9 and can_buy(game, CardName.PLATINUM) and (
-        colony_race
-        or bought(mem, CardName.GOLD) >= 1
-        or bought(mem, CardName.SILVER) >= 3
-        or bought(mem, CardName.HIRELING) >= 1
-        or phase != Phase.DEVELOP
-    ):
-        return _return(CardName.PLATINUM)
+    # Platine agressif $9 (Alves ~7 Platine) — dès qu'on a un début d'éco
+    if money >= 9 and can_buy(game, CardName.PLATINUM):
+        plat_have = bought(mem, CardName.PLATINUM)
+        if plat_have < cfg.PLATINUM_TARGET and (
+            mem.has_colony
+            or bought(mem, CardName.GOLD) >= 1
+            or bought(mem, CardName.SILVER) >= 2
+            or bought(mem, CardName.HIRELING) >= 1
+            or phase != Phase.DEVELOP
+        ):
+            return _return(CardName.PLATINUM)
 
     # --- Province : bloquée tant que Colonies < seuil (fix #3) ---
     cols_owned = bought(mem, CardName.COLONY)
@@ -274,12 +306,12 @@ def choose_buy(
         # 1) Max 2 Or de base
         if gold_have < cfg.GOLD_BEFORE_HIRELING and can_buy(game, CardName.GOLD):
             return _return(CardName.GOLD)
-        # 2) Hireling avant 3e Or
+        # 2) Hireling empilé (Alves 4–6) avant Marquis/Or
         if can_hire and hire_have < 2:
             return _return(CardName.HIRELING)
         if (
             can_hire
-            and hire_have < 4
+            and hire_have < 5
             and gold_have >= cfg.GOLD_BEFORE_HIRELING
             and (colony_focus or plan == Plan.BM)
         ):

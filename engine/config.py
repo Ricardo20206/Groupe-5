@@ -63,11 +63,13 @@ COLONY_BEFORE_PROVINCE = 8
 
 SILVER_SOFT_CAP = 6
 
-# Plan Jardins
+# Plan Jardins — hybride TÔT (Alves : Jardins + Platine/Colonie, pas pur)
 GARDENS_MAX_GOLD = 2
 GARDENS_SILVER_CAP = 12
-GARDENS_BEFORE_HYBRID = 8  # puis Colonie/Platine
+GARDENS_BEFORE_HYBRID = 4  # audit vs Alves : dès 4 Jardins ouvrir $9/$11
 MAGPIE_BEFORE_GOLD = 1
+# Platine cible hors Jardins (Alves ~7 Platine / partie)
+PLATINUM_TARGET = 6
 
 LEAD_FINISH = 8
 LEAD_STALL = -25
