@@ -62,7 +62,11 @@ git log -1 --oneline
 
 Puis **Web > Sites > einstein.alwaysdata.net > Redémarrer**.
 
-Vérifier : `https://einstein.alwaysdata.net/name`
+Vérifier : `https://einstein.alwaysdata.net/name` → doit afficher **`groupe 5 test`**.
+
+Noms :
+- **Einstein (test)** : `groupe 5 test` (défaut code / `PLAYER_NAME`)
+- **Ricardo (officiel)** : `Groupe 5` — ne pas écraser ; sur Alwaysdata Ricardo : `PLAYER_NAME=Groupe 5`
 
 ## 6. GitHub
 
