@@ -145,7 +145,11 @@ async def confirm_discard_card_from_hand(
     game_id: GameIdDependency,
     decision_input: CardNameAndHand,
 ) -> DopynionResponseBool:
-    decision = confirm_discard(decision_input.card_name, decision_input.hand)
+    decision = confirm_discard(
+        decision_input.card_name,
+        decision_input.hand,
+        _memory(game_id),
+    )
     return DopynionResponseBool(game_id=game_id, decision=decision)
 
 

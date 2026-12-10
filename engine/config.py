@@ -27,8 +27,8 @@ CAPS: dict[CardName, int] = {
     CardName.BUREAUCRAT: 1,
     CardName.WORKSHOP: 2,  # gain ≤$4 (Jardin) + achats
     CardName.FEAST: 1,
-    CardName.ARTIFICER: 3,  # Toulousain : moteur discard→gain très joué
-    CardName.MARQUIS: 1,
+    CardName.ARTIFICER: 3,  # Alves/Toulousain : cantrip + gain (4 défausses → Jardin)
+    CardName.MARQUIS: 2,  # Alves : +1 achat (multi-buy Jardins)
     CardName.DISTANTSHORE: 2,
     CardName.MAGNATE: 2,
     CardName.POACHER: 1,
@@ -64,6 +64,9 @@ GOLD_BEFORE_HIRELING = 3
 COLONY_BEFORE_PROVINCE = 5
 # Soft-cap Argent : au-delà, dilue sans aider $11 (G5 perdait avec 25–35 Silver).
 SILVER_SOFT_CAP = 6
+# Plan Jardins style Alves : 2 Or max, beaucoup d'Argent/Cuivre/Estates
+GARDENS_MAX_GOLD = 2
+GARDENS_SILVER_CAP = 12
 MAGPIE_BEFORE_GOLD = 1  # max Magpie tant que Or < GOLD_MIN_FOR_GREEN
 
 # Écart de score estimé pour finish / stall.

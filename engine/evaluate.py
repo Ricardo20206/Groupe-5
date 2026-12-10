@@ -260,15 +260,20 @@ def buy_score(
         score += 8 if phase == "late" else 2
     if card == CardName.DISTANTSHORE:
         score += 14 + (10 if phase != "early" else 4)
-    if card == CardName.MARQUIS:
-        score += 13
     if card == CardName.ARTIFICER:
-        # Toulousain : cantrip +$1 + gain au coût = cartes défaussées
+        # Alves : cantrip +$1 + gain (4 défausses → Jardin)
         score += 16
         if gardens_plan:
-            score += 8
+            score += 14
         if bought(mem, CardName.ARTIFICER) >= 2:
             score -= 5
+    if card == CardName.MARQUIS:
+        # Alves : +1 achat + grosse main → multi-buy Jardins
+        score += 14
+        if gardens_plan:
+            score += 16
+        if bought(mem, CardName.MARQUIS) >= 1:
+            score -= 4
     if card == CardName.MAGNATE:
         score += 15
         if bought(mem, CardName.GOLD) >= 2:

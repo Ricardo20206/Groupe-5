@@ -60,7 +60,31 @@ def trash_value(card: CardName, hand: list[CardName], mem: GameMemory) -> float:
     return 50.0 + keep_value(card)
 
 
-def confirm_discard(card: CardName, hand: list[CardName]) -> bool:
+def confirm_discard(
+    card: CardName,
+    hand: list[CardName],
+    mem: GameMemory | None = None,
+) -> bool:
+    """
+    Artificer (Alves) : défausser du rebut pour atteindre coût 4 → gagner un Jardin.
+    On défausse Cuivre / Estate / Curse / cartes mortes ; on garde trésors/actions utiles.
+    """
+    if mem is not None and mem.gardens_board:
+        if card in (CardName.CURSE, CardName.COPPER, CardName.ESTATE):
+            return True
+        if card in (CardName.CHANCELLOR, CardName.CELLAR):
+            return True
+        # Garder Or/Argent/actions/Jardins
+        if card in (
+            CardName.GOLD,
+            CardName.SILVER,
+            CardName.PLATINUM,
+            CardName.CURSEDGOLD,
+            CardName.GARDENS,
+            CardName.ARTIFICER,
+            CardName.MARQUIS,
+        ):
+            return False
     del hand
     return keep_value(card) < 10
 
@@ -86,19 +110,20 @@ def confirm_discard_deck() -> bool:
 
 
 def choose_gain(cards: list[CardName], mem: GameMemory) -> CardName:
-    """Workshop / Feast / etc. : prioriser Jardins si moteur Jardins actif."""
+    """Workshop / Artificer / Feast : prioriser Jardins (style Alves)."""
     if not cards:
         raise ValueError("empty gain list")
-    if CardName.GARDENS in cards and (
-        mem.gardens_board
-        and (
+    if CardName.GARDENS in cards and mem.gardens_board:
+        if (
             bought(mem, CardName.WORKSHOP) >= 1
             or bought(mem, CardName.WOODCUTTER) >= 1
             or bought(mem, CardName.MARKET) >= 1
+            or bought(mem, CardName.ARTIFICER) >= 1
+            or bought(mem, CardName.MARQUIS) >= 1
             or bought(mem, CardName.GARDENS) >= 1
-        )
-    ):
-        return CardName.GARDENS
+            or bought(mem, CardName.FESTIVAL) >= 1
+        ):
+            return CardName.GARDENS
     return max(cards, key=lambda c: gain_score(c, mem))
 
 

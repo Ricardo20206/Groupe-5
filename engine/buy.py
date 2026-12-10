@@ -100,7 +100,131 @@ def choose_buy(
             pass
         return card
 
-    # --- Toujours : Colonie / Platine si accessibles ----------------
+    # =====================================================================
+    # PLAN GARDENS — style Alves/Toulousain
+    # 32 Jardins + Estates/Cuivre, Artificer/Marquis, multi-buys, ~2 Or max
+    # =====================================================================
+    if plan == Plan.GARDENS:
+        g_have = bought(mem, CardName.GARDENS)
+        gold_have = bought(mem, CardName.GOLD)
+        # Fin seulement : Colonie si Jardins épuisés
+        if (
+            money >= 11
+            and can_buy(game, CardName.COLONY)
+            and not can_buy(game, CardName.GARDENS)
+            and phase == Phase.FINISH
+        ):
+            return _return(CardName.COLONY)
+
+        allow_g_actions = provinces_left > stop_at and not action_overload(mem)
+        if phase == Phase.FINISH:
+            allow_g_actions = g_have < 8
+
+        # Marquis $6 : +1 achat (multi-buy) — prioritaire sur Or
+        if (
+            allow_g_actions
+            and money >= 6
+            and under_cap(mem, CardName.MARQUIS)
+            and can_buy(game, CardName.MARQUIS)
+            and bought(mem, CardName.MARQUIS) < 2
+        ):
+            return _return(CardName.MARQUIS)
+
+        # Or : plafond Alves = 2
+        if (
+            money >= 6
+            and gold_have < cfg.GARDENS_MAX_GOLD
+            and can_buy(game, CardName.GOLD)
+            and (
+                bought(mem, CardName.ARTIFICER)
+                + bought(mem, CardName.MARQUIS)
+                + bought(mem, CardName.MARKET)
+                + bought(mem, CardName.FESTIVAL)
+                >= 1
+                or bought(mem, CardName.SILVER) >= 3
+            )
+        ):
+            return _return(CardName.GOLD)
+
+        # Artificer $5 : moteur gain (défausse 4 → Jardin)
+        if (
+            allow_g_actions
+            and money >= 5
+            and under_cap(mem, CardName.ARTIFICER)
+            and can_buy(game, CardName.ARTIFICER)
+            and bought(mem, CardName.ARTIFICER) < 3
+        ):
+            return _return(CardName.ARTIFICER)
+
+        # Market / Festival : multi-achats
+        if (
+            allow_g_actions
+            and money >= 5
+            and under_cap(mem, CardName.MARKET)
+            and can_buy(game, CardName.MARKET)
+            and bought(mem, CardName.MARKET) < 4
+        ):
+            return _return(CardName.MARKET)
+        if (
+            allow_g_actions
+            and money >= 5
+            and under_cap(mem, CardName.FESTIVAL)
+            and can_buy(game, CardName.FESTIVAL)
+            and bought(mem, CardName.FESTIVAL) < 2
+        ):
+            return _return(CardName.FESTIVAL)
+
+        # Jardins dès qu'on a un début de moteur OU argent $4
+        if money >= 4 and under_cap(mem, CardName.GARDENS) and can_buy(game, CardName.GARDENS):
+            if (
+                phase in (Phase.CONVERT, Phase.FINISH)
+                or bought(mem, CardName.ARTIFICER)
+                + bought(mem, CardName.MARQUIS)
+                + bought(mem, CardName.MARKET)
+                + bought(mem, CardName.WORKSHOP)
+                + bought(mem, CardName.WOODCUTTER)
+                >= 1
+                or g_have >= 1
+                or bought(mem, CardName.SILVER) >= 2
+            ):
+                return _return(CardName.GARDENS)
+
+        # Workshop / Woodcutter $3
+        if (
+            allow_g_actions
+            and money >= 3
+            and under_cap(mem, CardName.WORKSHOP)
+            and can_buy(game, CardName.WORKSHOP)
+            and bought(mem, CardName.WORKSHOP) < 2
+        ):
+            return _return(CardName.WORKSHOP)
+        if (
+            allow_g_actions
+            and money >= 3
+            and under_cap(mem, CardName.WOODCUTTER)
+            and can_buy(game, CardName.WOODCUTTER)
+            and bought(mem, CardName.WOODCUTTER) < 2
+        ):
+            return _return(CardName.WOODCUTTER)
+
+        # Argent (Alves ~11) puis Estates / Cuivre
+        if (
+            money >= 3
+            and can_buy(game, CardName.SILVER)
+            and bought(mem, CardName.SILVER) < cfg.GARDENS_SILVER_CAP
+        ):
+            return _return(CardName.SILVER)
+        if money >= 2 and can_buy(game, CardName.ESTATE) and (
+            g_have >= 1 or phase in (Phase.CONVERT, Phase.FINISH)
+        ):
+            return _return(CardName.ESTATE)
+        if money >= 0 and can_buy(game, CardName.COPPER) and (
+            g_have >= 2 or phase in (Phase.CONVERT, Phase.FINISH)
+        ):
+            return _return(CardName.COPPER)
+        return _return(None)
+
+    # --- Toujours : Colonie / Platine si accessibles (plans Colonie / Hybride / BM) ---
     if money >= 11 and can_buy(game, CardName.COLONY):
         return _return(CardName.COLONY)
 

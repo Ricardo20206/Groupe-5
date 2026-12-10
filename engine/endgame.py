@@ -36,6 +36,11 @@ def gardens_engine_strength(game: Game) -> int:
     """
     q = game.stock.quantities
     score = 0
+    # Alves 588 VP : Artificer + Marquis → 32 Jardins / 13 multi-buys / 2 Or
+    if CardName.ARTIFICER in q:
+        score += 3
+    if CardName.MARQUIS in q:
+        score += 2
     if CardName.WORKSHOP in q:
         score += 3
     if CardName.WOODCUTTER in q:
@@ -44,6 +49,8 @@ def gardens_engine_strength(game: Game) -> int:
         score += 2
     if CardName.MARKET in q:
         score += 2
+    if CardName.DISTANTSHORE in q:
+        score += 1
     if CardName.PORT in q:
         score += 1
     if CardName.MAGPIE in q:
@@ -117,31 +124,39 @@ def select_plan(mem: GameMemory, game: Game) -> Plan:
     """
     Compare rendement attendu Colonie / Jardins / Hybride.
 
-    Preuve audit : Magpie seul forçait GARDENS et coupait la Colonie.
-    Ne basculer Jardins/Hybride que si moteur d'acquisition réel (WS/WC/Fest/Market).
+    Preuve Alves/Toulousain : Jardins + Artificer/Marquis → ignorer la course Or/Colonie.
+    Magpie/Port seuls ne suffisent pas (diluent $11 sans multi-gain).
     """
     engine = gardens_engine_strength(game)
-    # Woodcutter seul (=2) suffit : sinon plan COLONY ignore 48 Jardins (défaite KOOPA).
+    q = game.stock.quantities
+    alves_engine = (
+        CardName.ARTIFICER in q
+        or CardName.MARQUIS in q
+        or CardName.WORKSHOP in q
+        or (CardName.WOODCUTTER in q and CardName.FESTIVAL in q)
+        or (CardName.MARKET in q and engine >= 3)
+    )
     strong_gain = engine >= 2
-    soft_only = engine > 0 and not strong_gain  # Magpie/Port seuls
+    soft_only = engine > 0 and not strong_gain
+
+    # Style Alves : plateau Jardins + moteur → plan GARDENS pur (même si Colonie dispo)
+    if mem.gardens_board and alves_engine:
+        return Plan.GARDENS
 
     if mem.has_colony and mem.gardens_board and strong_gain:
-        # Hybride si les deux plans sont compétitifs
         g_vp = estimate_gardens_end_vp(mem, game, engine)
         c_vp = estimate_colony_end_vp(mem)
-        # Hybride : Colonie + une partie des Jardins (~60% du plan pur)
         hybrid_vp = c_vp * 0.85 + g_vp * 0.55
+        if g_vp > c_vp * 1.05:
+            return Plan.GARDENS
         if hybrid_vp >= max(c_vp, g_vp) * 0.92:
             return Plan.HYBRID
-        if g_vp > c_vp * 1.12:
-            return Plan.GARDENS
         return Plan.COLONY
 
     if mem.gardens_board and not mem.has_colony:
         return Plan.GARDENS if engine >= 1 else Plan.BM
 
     if mem.has_colony:
-        # Magpie/Port seuls → rester COLONY (cadence $11)
         if mem.gardens_board and soft_only:
             return Plan.COLONY
         return Plan.COLONY
@@ -288,15 +303,15 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
             + bought(mem, CardName.FESTIVAL)
             + bought(mem, CardName.WORKSHOP)
             + bought(mem, CardName.WOODCUTTER)
+            + bought(mem, CardName.ARTIFICER)
+            + bought(mem, CardName.MARQUIS)
         )
-        # Tops : moteur multi-buy AVANT le flood Jardins (pas de Jardins dès t12)
-        if buy_engine < 1 and goldish < 3 and g < 1:
+        # Alves : 1 Artificer/Marquis suffit pour basculer flood Jardins/Estates
+        if buy_engine < 1 and g < 1 and bought(mem, CardName.SILVER) < 2:
             return Phase.DEVELOP
-        if g >= 5 and deck >= 45:
-            return Phase.CONVERT if prov_frac > 0.22 else Phase.FINISH
-        if buy_engine >= 2 and (goldish >= 2 or g >= 1):
-            return Phase.CONVERT
-        if buy_engine >= 1 and goldish >= 3:
+        if g >= 8 and deck >= 50:
+            return Phase.FINISH
+        if buy_engine >= 1 or g >= 1:
             return Phase.CONVERT
         return Phase.DEVELOP
 

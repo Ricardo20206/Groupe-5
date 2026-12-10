@@ -91,6 +91,9 @@ def choose_action(hand: Cards | None, game: Game) -> CardName | None:
             prio = 28
         elif name == CardName.LIBRARY:
             prio = 24
+        elif name == CardName.MARQUIS:
+            # +1 achat : jouer après Artificer (cantrip) pour multi-buy Jardins (Alves)
+            prio = 40 if gardens else 22
         elif name == CardName.WORKSHOP:
             # Après les non-terminaux (+achats) ; prioritaire vs autres terminaux si Jardins
             prio = 38 if gardens else 20

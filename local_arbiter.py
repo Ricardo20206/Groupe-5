@@ -83,7 +83,11 @@ class StrategyHooks(PlayerHooks):
         return strat._memory(self.game_id)
 
     def confirm_discard_card_from_hand(self, decision_input: CardNameAndHand) -> bool:
-        return strat.confirm_discard(decision_input.card_name, decision_input.hand)
+        return strat.confirm_discard(
+            decision_input.card_name,
+            decision_input.hand,
+            strat._memory(self.game_id),
+        )
 
     def confirm_trash_card_from_hand(self, decision_input: CardNameAndHand) -> bool:
         return strat.confirm_trash(
