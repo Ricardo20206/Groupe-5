@@ -174,14 +174,20 @@ def main() -> None:
         CardName.WITCH,
     )
 
-    mem.bought[CardName.GOLD] = 2
     mem.attack_board = True
-    # Cadence tops : 3 Or puis Hireling (assemble $11)
-    mem.bought[CardName.GOLD] = 3
+    # Fix #2+#4 : 2 Or puis Hireling (pas 12 Or)
+    mem.bought[CardName.GOLD] = 2
     check(
-        "$6 hireling apres or dense",
+        "$6 hireling apres 2 Or",
         choose_buy(make_game({}, stock=attack_stock()), 6, mem),
         CardName.HIRELING,
+    )
+    mem.bought[CardName.GOLD] = 5
+    mem.bought[CardName.HIRELING] = 5
+    check(
+        "$6 pas de 6e Or",
+        choose_buy(make_game({}, stock=attack_stock()), 6, mem) != CardName.GOLD,
+        True,
     )
 
     # Duché seulement piles vraiment basses (allow_duchy plus strict)

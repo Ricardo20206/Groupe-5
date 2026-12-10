@@ -87,8 +87,8 @@ def estimate_gardens_end_vp(mem: GameMemory, game: Game, engine: int) -> float:
         growth = 1.15
 
     owned_g = bought(mem, CardName.GARDENS)
-    # Cap pile Jardins typique 12 ; on vise 8–12 si moteur fort
-    target_g = min(12, owned_g + (8 if engine >= 3 else 5 if engine >= 1 else 2))
+    # Tops 17–55 Jardins (piles ×5) — viser fort
+    target_g = min(28, owned_g + (14 if engine >= 3 else 10 if engine >= 1 else 6))
     cards_from_g = max(0, target_g - owned_g)
     # + estates/duchies/padding en plan jardins
     padding = min(20, int(turns_left * 0.25)) if engine >= 2 else 0
@@ -122,47 +122,14 @@ def estimate_colony_end_vp(mem: GameMemory) -> float:
 
 def select_plan(mem: GameMemory, game: Game) -> Plan:
     """
-    Compare rendement attendu Colonie / Jardins / Hybride.
-
-    Preuve Alves/Toulousain : Jardins + Artificer/Marquis → ignorer la course Or/Colonie.
-    Magpie/Port seuls ne suffisent pas (diluent $11 sans multi-gain).
+    Audit 2026-12-10 : G5 test ignore Jardins (0 vs 17–55) → pertes énormes.
+    Dès que Jardins est dans le kingdom → plan GARDENS (hybride Colonie en late buy).
     """
-    engine = gardens_engine_strength(game)
-    q = game.stock.quantities
-    alves_engine = (
-        CardName.ARTIFICER in q
-        or CardName.MARQUIS in q
-        or CardName.WORKSHOP in q
-        or (CardName.WOODCUTTER in q and CardName.FESTIVAL in q)
-        or (CardName.MARKET in q and engine >= 3)
-    )
-    strong_gain = engine >= 2
-    soft_only = engine > 0 and not strong_gain
-
-    # Style Alves : plateau Jardins + moteur → plan GARDENS pur (même si Colonie dispo)
-    if mem.gardens_board and alves_engine:
-        return Plan.GARDENS
-
-    if mem.has_colony and mem.gardens_board and strong_gain:
-        g_vp = estimate_gardens_end_vp(mem, game, engine)
-        c_vp = estimate_colony_end_vp(mem)
-        hybrid_vp = c_vp * 0.85 + g_vp * 0.55
-        if g_vp > c_vp * 1.05:
-            return Plan.GARDENS
-        if hybrid_vp >= max(c_vp, g_vp) * 0.92:
-            return Plan.HYBRID
-        return Plan.COLONY
-
-    if mem.gardens_board and not mem.has_colony:
-        return Plan.GARDENS if engine >= 1 else Plan.BM
-
-    if mem.has_colony:
-        if mem.gardens_board and soft_only:
-            return Plan.COLONY
-        return Plan.COLONY
-
+    del game
     if mem.gardens_board:
         return Plan.GARDENS
+    if mem.has_colony:
+        return Plan.COLONY
     return Plan.BM
 
 
@@ -273,11 +240,17 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
         return Phase.DEVELOP if goldish < cfg.GOLD_MIN_FOR_GREEN + 2 else Phase.CONVERT
 
     if plan in (Plan.COLONY, Plan.HYBRID):
-        # Cadence tops : DEVELOP long (Or/Hireling) ; CONVERT seulement densité $11.
-        # Preuve : 1er VP tops ~t55–65 ; Einstein ~t30–40 = trop de Provinces.
+        # DEVELOP long : tops 1er VP ~t55–65 ; G5 ~t30 = Provinces trop tôt.
         force_green = col_frac <= cfg.FRAC_COLONY_FORCE_GREEN
-        eco_ready = goldish >= cfg.GOLD_MIN_FOR_GREEN
-        eco_dense = goldish >= cfg.GOLD_TARGET_COLONY
+        hire = bought(mem, CardName.HIRELING)
+        plat = bought(mem, CardName.PLATINUM)
+        # Éco « prête » = densité $11 via Or limité + Platine/Hireling, pas 12 Or
+        eco_ready = (
+            goldish >= cfg.GOLD_MIN_FOR_GREEN
+            or plat >= 1
+            or hire >= 2
+        )
+        eco_dense = goldish >= cfg.GOLD_TARGET_COLONY or plat >= 2 or hire >= 3
         cols = bought(mem, CardName.COLONY)
         if not eco_ready and not force_green and not critical:
             return Phase.DEVELOP
@@ -285,11 +258,12 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
             return Phase.FINISH if (eco_ready or lead >= 0 and conf >= 0.5) else Phase.CONVERT
         if force_green and eco_ready:
             return Phase.FINISH if eco_dense else Phase.CONVERT
-        # CONVERT = on achète Colonies ($11) ; pas encore les Provinces
-        if eco_dense or cols >= 1:
+        # Ne pas CONVERT juste pour 1 Colonie précoce : attendre densité
+        if eco_dense or cols >= 2:
+            return Phase.CONVERT
+        if eco_ready and cols >= 1:
             return Phase.CONVERT
         if eco_ready:
-            # 6–7 Or : encore DEVELOP (Hireling/Or) sauf lead fiable
             if conf >= 0.55 and lead >= cfg.LEAD_FINISH:
                 return Phase.CONVERT
             return Phase.DEVELOP
@@ -306,9 +280,11 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
             + bought(mem, CardName.ARTIFICER)
             + bought(mem, CardName.MARQUIS)
         )
-        # Alves : 1 Artificer/Marquis suffit pour basculer flood Jardins/Estates
         if buy_engine < 1 and g < 1 and bought(mem, CardName.SILVER) < 2:
             return Phase.DEVELOP
+        # Hybride : dès N Jardins → FINISH (ouvre Colonie/Platine)
+        if g >= cfg.GARDENS_BEFORE_HYBRID and deck >= 35:
+            return Phase.FINISH
         if g >= 8 and deck >= 50:
             return Phase.FINISH
         if buy_engine >= 1 or g >= 1:
@@ -327,27 +303,31 @@ def decide_phase(mem: GameMemory, game: Game, plan: Plan) -> Phase:
 
 def allow_province(mem: GameMemory, game: Game, plan: Plan, phase: Phase) -> bool:
     """
-    En course Colonie : Province INTERDITE tant que Colonies < COLONY_BEFORE_PROVINCE.
-
-    Preuve audit : Empire 11–13 Col / G5 2–4 Col + 12–21 Prov → G5 perd.
+    Province INTERDITE tant que Colonies < COLONY_BEFORE_PROVINCE (défaut 8).
+    Audit : tops retardent Provinces ; G5 green trop tôt.
     """
     critical = piles_critical(mem, game)
     cols = bought(mem, CardName.COLONY)
-    if mem.has_colony and plan in (Plan.COLONY, Plan.HYBRID):
-        if critical:
+    if mem.has_colony and plan in (Plan.COLONY, Plan.HYBRID, Plan.BM):
+        if critical and cols >= 3:
             return True
         init_c = mem.initial_colonies or 40
         col_frac = mem.colonies_left / init_c if init_c else 1.0
-        # Pile Colonie déjà basse + éco dense → OK Provinces en complément
-        if (
-            cols >= cfg.COLONY_BEFORE_PROVINCE
-            and eco_power(mem) >= cfg.GOLD_TARGET_COLONY
-        ):
+        if cols >= cfg.COLONY_BEFORE_PROVINCE and eco_power(mem) >= cfg.GOLD_TARGET_COLONY:
             return phase in (Phase.CONVERT, Phase.FINISH, Phase.STALL)
-        if col_frac <= cfg.FRAC_COLONY_FORCE_GREEN and eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN:
+        if (
+            col_frac <= cfg.FRAC_COLONY_FORCE_GREEN
+            and cols >= 5
+            and eco_power(mem) >= cfg.GOLD_MIN_FOR_GREEN
+        ):
             return phase != Phase.DEVELOP
-        # Sinon : jamais de Province (Or / Platine / attendre $11)
         return False
+
+    # Plan Jardins : Provinces secondaires seulement très tard
+    if plan == Plan.GARDENS:
+        if critical and cols >= 2:
+            return True
+        return cols >= cfg.COLONY_BEFORE_PROVINCE and phase == Phase.FINISH
 
     if phase == Phase.FINISH:
         return True
